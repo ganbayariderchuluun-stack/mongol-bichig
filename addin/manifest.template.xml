@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- build.js нь {{...}}-г product.json-оос орлуулж dist/web/manifest.xml үүсгэнэ -->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
+  <Id>{{addinId}}</Id>
+  <Version>{{version4}}</Version>
+  <ProviderName>{{publisher}}</ProviderName>
+  <DefaultLocale>mn-MN</DefaultLocale>
+  <DisplayName DefaultValue="{{shortName}}"/>
+  <Description DefaultValue="Кирилл бичгээр бичсэн монгол текстийг монгол бичиг (Юникод) рүү хөрвүүлнэ."/>
+  <IconUrl DefaultValue="{{baseUrl}}/assets/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="{{baseUrl}}/assets/icon-64.png"/>
+  <SupportUrl DefaultValue="{{baseUrl}}/"/>
+  <AppDomains>
+    <AppDomain>{{baseUrl}}</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Document"/>
+    <Host Name="Workbook"/>
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="{{baseUrl}}/addin/taskpane.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Document">
+        {{desktop}}
+      </Host>
+      <Host xsi:type="Workbook">
+        {{desktop}}
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16" DefaultValue="{{baseUrl}}/assets/icon-16.png"/>
+        <bt:Image id="Icon.32" DefaultValue="{{baseUrl}}/assets/icon-32.png"/>
+        <bt:Image id="Icon.80" DefaultValue="{{baseUrl}}/assets/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Commands.Url" DefaultValue="{{baseUrl}}/addin/commands.html"/>
+        <bt:Url id="Taskpane.Url" DefaultValue="{{baseUrl}}/addin/taskpane.html"/>
+        <bt:Url id="LearnMore.Url" DefaultValue="{{baseUrl}}/"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Group.Label" DefaultValue="Монгол бичиг"/>
+        <bt:String id="Convert.Label" DefaultValue="Хөрвүүлэх"/>
+        <bt:String id="Pane.Label" DefaultValue="Самбар"/>
+        <bt:String id="GetStarted.Title" DefaultValue="Монгол бичиг нэмэлт бэлэн боллоо"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="Convert.Tip" DefaultValue="Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ."/>
+        <bt:String id="Pane.Tip" DefaultValue="Хөрвүүлэгч, үгийн сан, лицензийн самбарыг нээнэ."/>
+        <bt:String id="GetStarted.Description" DefaultValue="Нүүр (Home) цэсний «Монгол бичиг» бүлгээс текстээ хөрвүүлнэ үү."/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{name}} — Word, Excel-д</title>
+<meta name="description" content="Кирилл бичгээр бичсэн монгол текстийг Word, Excel дотроо нэг товчоор монгол бичигт хөрвүүлнэ.">
+<link rel="icon" href="assets/icon-32.png">
+<style>
+/* VOICE: calm, trustworthy, a tool you buy once a year
+   IDEA: the same indigo band + gold as the converter; the product shown as vertical script
+   LAYOUT: hero with download, three steps, pricing/contact, add-in note */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f6,#0f1220);--paper:light-dark(#fff,#181c2e);--ink:light-dark(#151826,#eceef6);--mute:light-dark(#5b6178,#9aa1bb);--band:light-dark(#1f2a5c,#141a3a);--gold:light-dark(#b5821b,#e2b553);--line:light-dark(#d7dae6,#2a3050)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
+header{background:var(--band);color:#fff;padding:clamp(28px,5vw,64px) max(5vw,16px) clamp(70px,8vw,100px)}
+.wrap{max-width:1080px;margin-inline:auto}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center}
+h1{font:700 clamp(30px,4.6vw,48px)/1.08 Georgia,"Noto Serif",serif;margin:0 0 12px;text-wrap:balance}
+header p{color:#cfd4ee;max-width:56ch;margin:0 0 22px}
+.mn{font:clamp(40px,6vw,64px)/1.3 "Mongolian Baiti","Noto Sans Mongolian",sans-serif;writing-mode:vertical-lr;color:#e2b553;height:220px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border-radius:12px;background:#e2b553;color:#1b1f33;font-weight:700;text-decoration:none}
+.btn.alt{background:transparent;color:#fff;border:1px solid rgb(255 255 255/.4);font-weight:600}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.ctas{display:flex;gap:10px;flex-wrap:wrap}
+.small{font-size:13.5px;color:#aab2d8;margin-top:12px}
+main{padding:0 max(5vw,16px) 60px;margin-top:-50px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 8px 30px rgb(0 0 0/.07)}
+.card h2,.card h3{margin:0 0 8px;font:600 18px/1.3 "Segoe UI",sans-serif}
+.num{font:700 13px "Segoe UI";color:var(--gold);letter-spacing:.06em}
+section.sec{margin-top:28px}
+.price{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:720px){.hero{grid-template-columns:1fr}.mn{display:none}.price{grid-template-columns:1fr}}
+.big{font:700 28px/1.2 Georgia,serif;margin:4px 0}
+ul{padding-left:20px;margin:8px 0}
+.muted{color:var(--mute);font-size:14.5px}
+code{font:13px Consolas,monospace;background:light-dark(#f1f2f7,#22273d);padding:1px 5px;border-radius:5px}
+footer{text-align:center;color:var(--mute);font-size:13.5px;padding:24px}
+</style></head><body>
+<header><div class="wrap hero">
+  <div>
+    <h1>Word, Excel дотроо монгол бичигт нэг товчоор</h1>
+    <p>Кирилл үсгээр бичсэн текстээ сонгоод «Хөрвүүлэх» дарахад монгол бичиг (Юникод) болно. Үгийн сан, нөхцөл залгавар, эгшиг зохицох ёсыг харгалзана.</p>
+    <div class="ctas">
+      <a class="btn" href="download/MongolBichig-Setup.exe" download>Windows-д татах (v{{version}})</a>
+      <a class="btn alt" href="#addin">Mac / вэб Office</a>
+    </div>
+    <p class="small">{{trialDays}} хоног үнэгүй туршина · Windows 10/11 · Microsoft Office 2016 ба түүнээс шинэ</p>
+  </div>
+  <div class="mn" aria-hidden="true">ᠮᠣᠩᠭᠣᠯ ᠪᠢᠴᠢᠭ</div>
+</div></header>
+<main><div class="wrap">
+  <div class="cards">
+    <div class="card"><div class="num">1</div><h3>Татаж суулгана</h3><p class="muted">Суулгагчийг ажиллуулахад Word, Excel-ийн «Нүүр» цэсэнд «Монгол бичиг» товч нэмэгдэнэ. Администраторын эрх шаардахгүй.</p></div>
+    <div class="card"><div class="num">2</div><h3>Сонгоод хөрвүүлнэ</h3><p class="muted">Word-д догол мөр, Excel-д нүднүүдээ сонгоод «Хөрвүүлэх» дарна. Excel-д <code>=MONGOL(A1)</code> томьёо ч ажиллана.</p></div>
+    <div class="card"><div class="num">3</div><h3>Лицензээ идэвхжүүлнэ</h3><p class="muted">Туршилтын дараа жилийн лицензийн түлхүүрээ «Лиценз» товчоор оруулна. Интернэт шаардлагагүй.</p></div>
+  </div>
+
+  <section class="sec price">
+    <div class="card">
+      <h2>Жилийн лиценз</h2>
+      <div class="big">{{priceYear}}</div>
+      <ul><li>Word, Excel хоёуланд</li><li>Нэг хэрэглэгч, 1 жил</li><li>Шинэчлэлт, үгийн сангийн нэмэлтүүд</li></ul>
+    </div>
+    <div class="card">
+      <h2>Лиценз авах</h2>
+      <p class="muted">Төлбөрөө төлсний дараа таны нэр дээр түлхүүр илгээнэ.</p>
+      <p>Утас: <b>{{contactPhone}}</b><br>Имэйл: <b>{{contactEmail}}</b></p>
+    </div>
+  </section>
+
+  <section class="sec card" id="addin">
+    <h2>Mac, вэб Office (Add-in)</h2>
+    <p class="muted">Windows бус Office-д нэмэлт (Add-in) хэлбэрээр ажиллана. <a href="download/MongolBichig-manifest.xml" download>manifest.xml татаж</a> аваад Office → «Нэмэлтүүд» → «Миний нэмэлтүүд» → «Өөрийн нэмэлтийг байршуулах»-аар нэмнэ. Монгол бичгийн фонт (Mongolian Baiti эсвэл Noto Sans Mongolian) суусан байх хэрэгтэй.</p>
+  </section>
+</div></main>
+<footer>© {{publisher}} · {{name}} v{{version}}</footer>
+</body></html>

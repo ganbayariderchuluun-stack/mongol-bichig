@@ -1,0 +1,80 @@
+// dist/web/ — Cloudflare Pages-д байршуулах: нүүр/татах хуудас, Office Add-in, manifest.xml
+// node build/build-web.js
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const OUT = path.join(ROOT, 'dist', 'web');
+const P = JSON.parse(fs.readFileSync(path.join(ROOT, 'product.json'), 'utf8'));
+const xml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const html = xml;
+
+fs.rmSync(OUT, { recursive: true, force: true });
+for (const d of ['addin', 'assets', 'download']) fs.mkdirSync(path.join(OUT, d), { recursive: true });
+
+const todo = Object.entries(P).filter(([, v]) => typeof v === 'string' && v.startsWith('TODO')).map(([k]) => k);
+if (todo.length) console.warn('АНХААР: product.json-д бөглөөгүй талбар: ' + todo.join(', '));
+const pub = (k, fallback) => (P[k] && !String(P[k]).startsWith('TODO')) ? P[k] : fallback;
+
+// product.js — хуудсуудад харагдах борлуулагчийн мэдээлэл
+const productPublic = { name: P.name, version: P.version, publisher: pub('publisher', ''), contactPhone: pub('contactPhone', ''), contactEmail: pub('contactEmail', ''), priceYear: pub('priceYear', '') };
+const productJs = 'window.MB_PRODUCT=' + JSON.stringify(productPublic) + ';\n';
+
+// Add-in
+for (const f of fs.readdirSync(path.join(ROOT, 'addin'))) {
+  if (f.endsWith('.template.xml')) continue;
+  fs.copyFileSync(path.join(ROOT, 'addin', f), path.join(OUT, 'addin', f));
+}
+fs.copyFileSync(path.join(ROOT, 'conv.js'), path.join(OUT, 'addin', 'conv.js'));
+fs.copyFileSync(path.join(ROOT, 'license', 'license.js'), path.join(OUT, 'addin', 'license.js'));
+const pubKey = JSON.parse(fs.readFileSync(path.join(ROOT, 'license', 'license-pub.json'), 'utf8'));
+fs.writeFileSync(path.join(OUT, 'addin', 'license-pub.js'), 'window.MB_PUB=' + JSON.stringify(pubKey) + ';\n');
+fs.writeFileSync(path.join(OUT, 'addin', 'product.js'), productJs);
+
+// Дүрс
+for (const f of fs.readdirSync(path.join(ROOT, 'assets'))) fs.copyFileSync(path.join(ROOT, 'assets', f), path.join(OUT, 'assets', f));
+
+// manifest.xml
+const icons = '<Icon><bt:Image size="16" resid="Icon.16"/><bt:Image size="32" resid="Icon.32"/><bt:Image size="80" resid="Icon.80"/></Icon>';
+const desktop = `<DesktopFormFactor>
+          <GetStarted><Title resid="GetStarted.Title"/><Description resid="GetStarted.Description"/><LearnMoreUrl resid="LearnMore.Url"/></GetStarted>
+          <FunctionFile resid="Commands.Url"/>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="MB.Group">
+                <Label resid="Group.Label"/>
+                ${icons}
+                <Control xsi:type="Button" id="MB.Convert">
+                  <Label resid="Convert.Label"/>
+                  <Supertip><Title resid="Convert.Label"/><Description resid="Convert.Tip"/></Supertip>
+                  ${icons}
+                  <Action xsi:type="ExecuteFunction"><FunctionName>convertSelection</FunctionName></Action>
+                </Control>
+                <Control xsi:type="Button" id="MB.Pane">
+                  <Label resid="Pane.Label"/>
+                  <Supertip><Title resid="Pane.Label"/><Description resid="Pane.Tip"/></Supertip>
+                  ${icons}
+                  <Action xsi:type="ShowTaskpane"><TaskpaneId>MB.Taskpane</TaskpaneId><SourceLocation resid="Taskpane.Url"/></Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>`;
+const vars = { ...P, publisher: pub('publisher', P.shortName), version4: P.version.split('.').concat(['0', '0', '0']).slice(0, 4).join('.') };
+let manifest = fs.readFileSync(path.join(ROOT, 'addin', 'manifest.template.xml'), 'utf8')
+  .replace(/<!--.*?-->\n/, '')
+  .replace(/{{desktop}}/g, desktop)
+  .replace(/{{(\w+)}}/g, (m, k) => { if (!(k in vars)) throw new Error('manifest: ' + k); return xml(vars[k]); });
+fs.writeFileSync(path.join(OUT, 'manifest.xml'), manifest);
+fs.copyFileSync(path.join(OUT, 'manifest.xml'), path.join(OUT, 'download', 'MongolBichig-manifest.xml'));
+
+// Нүүр / татах хуудас
+const page = fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8')
+  .replace(/{{(\w+)}}/g, (m, k) => html(k in productPublic ? productPublic[k] : (P[k] ?? '')));
+fs.writeFileSync(path.join(OUT, 'index.html'), page);
+fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n/addin/*\n  Cache-Control: no-cache\n/manifest.xml\n  Cache-Control: no-cache\n');
+
+// Суулгагч бэлэн бол татах хавтсанд хуулна
+const setup = path.join(ROOT, 'dist', 'MongolBichig-Setup.exe');
+if (fs.existsSync(setup)) fs.copyFileSync(setup, path.join(OUT, 'download', 'MongolBichig-Setup.exe'));
+else console.warn('АНХААР: dist/MongolBichig-Setup.exe алга — эхлээд суулгагчаа бүтээнэ үү.');
+
+console.log('dist/web бэлэн: ' + P.baseUrl);

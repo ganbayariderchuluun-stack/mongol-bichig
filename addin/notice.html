@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Монгол бичиг</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<script src="product.js"></script>
+<link rel="stylesheet" href="taskpane.css">
+</head><body class="notice">
+<h1 id="t"></h1>
+<p id="m"></p>
+<p id="buy" class="buy" hidden></p>
+<button class="pri" id="ok">Ойлголоо</button>
+<script>
+const q = new URLSearchParams(location.search), k = q.get('k'), P = window.MB_PRODUCT || {};
+const MSG = {
+  'trial-over': ['Туршилтын хугацаа дууслаа', 'Үргэлжлүүлэн ашиглахын тулд жилийн лиценз авна уу. Түлхүүрээ «Самбар» → «Лиценз» хэсэгт оруулна.'],
+  expired: ['Лицензийн хугацаа дууссан', 'Лицензээ сунгахын тулд холбогдоно уу. Шинэ түлхүүрээ «Самбар» → «Лиценз» хэсэгт оруулна.'],
+  empty: ['Текст сонгоогүй байна', 'Хөрвүүлэх кирилл текстээ сонгоод дахин дарна уу. Бүх баримтыг хөрвүүлэх бол «Самбар»-ыг нээнэ.'],
+  nothing: ['Кирилл текст олдсонгүй', 'Сонгосон хэсэгт хөрвүүлэх кирилл үсэг алга.'],
+  toobig: ['Сонголт хэтэрхий том', 'Нэг удаад 200 000 хүртэлх нүд сонгоно уу.'],
+  error: ['Алдаа гарлаа', q.get('n') || '']
+};
+const [t, m] = MSG[k] || MSG.error;
+document.getElementById('t').textContent = t;
+document.getElementById('m').textContent = m;
+if (k === 'trial-over' || k === 'expired') {
+  const b = document.getElementById('buy');
+  b.hidden = false;
+  b.textContent = [P.priceYear && 'Жилийн үнэ: ' + P.priceYear, P.contactPhone && 'Утас: ' + P.contactPhone, P.contactEmail && 'Имэйл: ' + P.contactEmail].filter(Boolean).join(' · ');
+}
+Office.onReady(() => {
+  document.getElementById('ok').onclick = () => Office.context.ui.messageParent('close');
+});
+</script>
+</body></html>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{name}} — тусламж</title>
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#151826,#eceef6);--mute:light-dark(#5b6178,#9aa1bb);--band:#1f2a5c;--gold:light-dark(#b5821b,#e2b553);--line:light-dark(#d7dae6,#2a3050);--paper:light-dark(#fff,#181c2e);--bg:light-dark(#eef0f6,#0f1220)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
+header{background:var(--band);color:#fff;padding:28px max(5vw,16px)}
+h1{margin:0;font:700 28px/1.2 Georgia,serif}header p{margin:6px 0 0;color:#cfd4ee}
+main{max-width:820px;margin:0 auto;padding:20px max(5vw,16px) 48px}
+section{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-top:16px}
+h2{margin:0 0 8px;font:600 18px "Segoe UI",sans-serif}
+ol,ul{padding-left:22px;margin:6px 0}li{margin:4px 0}
+code{font:14px Consolas,monospace;background:light-dark(#f1f2f7,#22273d);padding:1px 5px;border-radius:5px}
+.mute{color:var(--mute);font-size:14.5px}
+</style></head><body>
+<header><h1>{{name}}</h1><p>Хувилбар {{version}} · Тусламж ба лиценз</p></header>
+<main>
+<section><h2>Word-д хөрвүүлэх</h2>
+<ol><li>Кирилл текстээ сонгоно.</li><li>«Нүүр» (Home) цэсний <b>Монгол бичиг → Хөрвүүлэх</b> товчийг дарна.</li><li>Буцаах бол <code>Ctrl+Z</code>.</li></ol>
+<p class="mute">Юу ч сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна. «Бүх баримт» товч бүх текстийг нэг дор хөрвүүлнэ.</p></section>
+<section><h2>Excel-д хөрвүүлэх</h2>
+<ul><li>Нүднүүдээ сонгоод <b>Монгол бичиг → Хөрвүүлэх</b>. Томьёотой нүдэнд хүрэхгүй.</li>
+<li>Томьёогоор: <code>=MONGOL(A1)</code> — эх нүд нь кирилл хэвээр үлдэнэ.</li></ul>
+<p class="mute">Excel-д макроны өөрчлөлтийг Ctrl+Z-ээр буцаах боломжгүй тул хэрэгтэй бол эхлээд хадгална уу.</p></section>
+<section><h2>Лиценз</h2>
+<ol><li>Суулгаснаас хойш {{trialDays}} хоног үнэгүй ашиглана.</li>
+<li>Жилийн лиценз авахад таны нэр дээр түлхүүр (урт текст) илгээнэ.</li>
+<li>Түлхүүрийг бүтнээр нь хуулаад (<code>Ctrl+C</code>) Word эсвэл Excel-ийн <b>Монгол бичиг → Лиценз</b> товчийг дарж, «Тийм» гэнэ.</li></ol>
+<p class="mute">Нэг удаа идэвхжүүлэхэд Word, Excel хоёуланд хүчинтэй. Лиценз <code>%APPDATA%\MongolBichig\license.txt</code> файлд хадгалагдана; программыг устгаад дахин суулгахад хэвээр үлдэнэ.</p>
+<p>{{contactHtml}}</p></section>
+<section><h2>Өөрийн үгийн сан</h2>
+<p><code>Documents\mongol_toli.txt</code> (UTF-8) файлд мөр бүрт <code>кирилл = монгол</code> гэж бичвэл тэр үгийг таны хүссэнээр хөрвүүлнэ. Файлаа зассаны дараа Word/Excel-ийг дахин нээнэ.</p></section>
+<section><h2>Устгах</h2>
+<p>Windows → Тохиргоо → Апп → «{{name}}» → Устгах, эсвэл Эхлэл цэсний «Монгол бичиг — устгах».</p></section>
+</main></body></html>

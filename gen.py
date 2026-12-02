@@ -1,31 +1,77 @@
-import json
-d = json.load(open('data.json'))
-d['DICT']['үндэсний'] = 'ᠦᠨᠳᠦᠰᠦᠨ ᠦ'
-hx = lambda s: ' '.join('%04X' % ord(c) for c in s)
+# VBA модулиуд үүсгэгч: data.json + license/license-pub.json + product.json -> dist/vba/
+#   MongolBichigCore.bas  — хөрвүүлэх логик + лиценз (Word, Excel хоёуланд)
+#   MongolBichigWord.bas  — Word-ийн макро, туузны товчнууд
+#   MongolBichigExcel.bas — Excel-ийн макро, туузны товчнууд, =MONGOL() томьёо
+#   customUI-word.xml, customUI-excel.xml — туузны (ribbon) тодорхойлолт
+# .bas файлууд зөвхөн ASCII (монгол текстийг hex кодоор), учир нь VBA импорт ANSI кодчилол ашигладаг.
+import base64, json, os, re
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(ROOT, 'dist', 'vba')
+os.makedirs(OUT, exist_ok=True)
+
+d = json.load(open(os.path.join(ROOT, 'data.json'), encoding='utf-8'))
+P = json.load(open(os.path.join(ROOT, 'product.json'), encoding='utf-8'))
+pub = json.load(open(os.path.join(ROOT, 'license', 'license-pub.json'), encoding='utf-8'))
+
+def hx(s): return ' '.join('%04X' % ord(c) for c in s)
+def M(s): return 'MBU("%s")' % hx(s)  # VBA илэрхийлэл: монгол/кирилл текст
+def pv(k): v = P.get(k, ''); return '' if str(v).startswith('TODO') else str(v)
+def b64u(s): return base64.urlsafe_b64decode(s + '=' * (-len(s) % 4))
+
+pub_blob = b'ECS1' + (32).to_bytes(4, 'little') + b64u(pub['x']) + b64u(pub['y'])
+assert len(pub_blob) == 72
+PUBHEX = pub_blob.hex().upper()
 
 dict_lines = '\n'.join('    AddW "%s", "%s"' % (hx(k), hx(v)) for k, v in d['DICT'].items())
 suf_s = ', '.join('"%s"' % hx(s) for s, k in d['SUF'])
 suf_k = ', '.join('"%s"' % k for s, k in d['SUF'])
-MSG_NOSEL = hx('Текст сонгоогүй байна. Баримтыг бүхэлд нь хөрвүүлэх үү?')
-MSG_DONE = hx('Хөрвүүлж дууслаа.')
-MSG_TITLE = hx('Монгол бичиг')
 
-vba = r'''Attribute VB_Name = "MongolBichig"
-' Kirill -> Mongol bichig khorvuulegch (Microsoft Word, Windows)
-' Ashiglakh: Word deer tekstee songood KirillToMongol makrog ajilluulna.
-' Ooriin ugiin san: Documents\mongol_toli.txt (UTF-8), mor bur "kirill = mongol".
+contact = []
+if pv('priceYear'): contact.append('Жилийн лиценз: ' + pv('priceYear'))
+if pv('contactPhone'): contact.append('Утас: ' + pv('contactPhone'))
+if pv('contactEmail'): contact.append('Имэйл: ' + pv('contactEmail'))
+CONTACT = ' & vbLf & '.join(M(c) for c in contact) if contact else '""'
+
+CORE = r'''Attribute VB_Name = "MongolBichigCore"
+' Mongol bichig khorvuulegch - gol logic, litsenz (Word / Excel). gen.py-aar uusgesen, garaar bu zas.
 Option Explicit
+Option Private Module
+
+Private Declare PtrSafe Function BCryptOpenAlgorithmProvider Lib "bcrypt.dll" (ByRef phAlgorithm As LongPtr, ByVal pszAlgId As LongPtr, ByVal pszImplementation As LongPtr, ByVal dwFlags As Long) As Long
+Private Declare PtrSafe Function BCryptCloseAlgorithmProvider Lib "bcrypt.dll" (ByVal hAlgorithm As LongPtr, ByVal dwFlags As Long) As Long
+Private Declare PtrSafe Function BCryptImportKeyPair Lib "bcrypt.dll" (ByVal hAlgorithm As LongPtr, ByVal hImportKey As LongPtr, ByVal pszBlobType As LongPtr, ByRef phKey As LongPtr, ByRef pbInput As Byte, ByVal cbInput As Long, ByVal dwFlags As Long) As Long
+Private Declare PtrSafe Function BCryptDestroyKey Lib "bcrypt.dll" (ByVal hKey As LongPtr) As Long
+Private Declare PtrSafe Function BCryptHash Lib "bcrypt.dll" (ByVal hAlgorithm As LongPtr, ByVal pbSecret As LongPtr, ByVal cbSecret As Long, ByRef pbInput As Byte, ByVal cbInput As Long, ByRef pbOutput As Byte, ByVal cbOutput As Long) As Long
+Private Declare PtrSafe Function BCryptVerifySignature Lib "bcrypt.dll" (ByVal hKey As LongPtr, ByVal pPaddingInfo As LongPtr, ByRef pbHash As Byte, ByVal cbHash As Long, ByRef pbSignature As Byte, ByVal cbSignature As Long, ByVal dwFlags As Long) As Long
+Private Declare PtrSafe Function OpenClipboard Lib "user32" (ByVal hwnd As LongPtr) As Long
+Private Declare PtrSafe Function CloseClipboard Lib "user32" () As Long
+Private Declare PtrSafe Function GetClipboardData Lib "user32" (ByVal wFormat As Long) As LongPtr
+Private Declare PtrSafe Function GlobalLock Lib "kernel32" (ByVal hMem As LongPtr) As LongPtr
+Private Declare PtrSafe Function GlobalUnlock Lib "kernel32" (ByVal hMem As LongPtr) As Long
+Private Declare PtrSafe Function lstrlenW Lib "kernel32" (ByVal lpString As LongPtr) As Long
+Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal Destination As LongPtr, ByVal Source As LongPtr, ByVal Length As LongPtr)
+
+Private Const TRIAL_DAYS As Long = %TRIAL%
+Private Const PUBHEX As String = "%PUBHEX%"
+Public Const MB_FONT As String = "%FONT%"
+Public Const MB_VERSION As String = "%VERSION%"
 
 Private D As Object
 Private SUF As Variant, SUFK As Variant, MVSSET As String
+Private LicChecked As Boolean, LicOK As Boolean, LicState As String, LicName As String, LicExp As String, LicLeft As Long
 
-Private Function U(ByVal hx As String) As String
+Public Function MBU(ByVal hx As String) As String
     Dim p As Variant, s As String, i As Long
     p = Split(hx, " ")
     For i = 0 To UBound(p)
         If Len(p(i)) > 0 Then s = s & ChrW(CLng("&H" & p(i)))
     Next i
-    U = s
+    MBU = s
+End Function
+
+Public Function MB_Title() As String
+    MB_Title = %TITLE%
 End Function
 
 Private Function CC(ByVal s As String, ByVal i As Long) As Long
@@ -33,7 +79,7 @@ Private Function CC(ByVal s As String, ByVal i As Long) As Long
 End Function
 
 Private Sub AddW(ByVal k As String, ByVal v As String)
-    D(U(k)) = U(v)
+    D(MBU(k)) = MBU(v)
 End Sub
 
 Private Sub Init()
@@ -42,14 +88,14 @@ Private Sub Init()
 %DICT%
     Dim a As Variant, i As Long
     a = Array(%SUFS%)
-    For i = 0 To UBound(a): a(i) = U(a(i)): Next i
+    For i = 0 To UBound(a): a(i) = MBU(a(i)): Next i
     SUF = a
     SUFK = Array(%SUFK%)
-    MVSSET = U("1828 182C 182D 182E 182F 1837 1836 1838 1834 1835")
+    MVSSET = MBU("1828 182C 182D 182E 182F 1837 1836 1838 1834 1835")
     LoadUser
 End Sub
 
-' Ugiin sang dakhin achaalakh (mongol_toli.txt-g zassany daraa)
+' Ugiin sang dakhin achaalakh (Documents\mongol_toli.txt-g zassany daraa)
 Public Sub MongolToliShinechlekh()
     Set D = Nothing
     Init
@@ -78,6 +124,13 @@ End Sub
 
 Private Function IsCyr(ByVal c As Long) As Boolean
     IsCyr = (c >= &H410 And c <= &H44F) Or c = &H401 Or c = &H451 Or c = &H4E8 Or c = &H4E9 Or c = &H4AE Or c = &H4AF
+End Function
+
+Public Function MB_HasCyr(ByVal t As String) As Boolean
+    Dim i As Long
+    For i = 1 To Len(t)
+        If IsCyr(CC(t, i)) Then MB_HasCyr = True: Exit Function
+    Next i
 End Function
 
 Private Function LowerC(ByVal s As String) As String
@@ -224,14 +277,14 @@ Private Function Sfx(ByVal stem As String, ByVal kind As String, ByVal back As B
     Select Case kind
     Case "gen"
         If vow Then
-            Sfx = U("1836 1822 1828")
+            Sfx = MBU("1836 1822 1828")
         ElseIf L = &H1828 Then
             Sfx = uu
         Else
             Sfx = uu & ChrW(&H1828)
         End If
     Case "acc"
-        If vow Then Sfx = U("1836 1822") Else Sfx = ChrW(&H1822)
+        If vow Then Sfx = MBU("1836 1822") Else Sfx = ChrW(&H1822)
     Case "dat"
         Select Case L
         Case &H182D, &H182A, &H1830, &H1833, &H1837, &H1832, &H182C
@@ -287,7 +340,7 @@ Private Function Punc(ByVal c As Long) As String
     End Select
 End Function
 
-' Tekst khorvuulekh funkts (busad makrood ashiglaj bolno)
+' Tekst khorvuulekh (litsenz shalgakhgui - duudagch n MB_CanUse-g shalgana)
 Public Function MongolConvert(ByVal t As String) As String
     Dim i As Long, c As Long, o As String, wd As String
     Init
@@ -304,16 +357,270 @@ Public Function MongolConvert(ByVal t As String) As String
     MongolConvert = o
 End Function
 
-' GOL MAKRO: songoson tekstiig (esvel buh barimtyg) mongol bichigt khorvuulne
-Public Sub KirillToMongol()
-    Dim r As Range, para As Paragraph, pr As Range, nt As String, last As String
-    If Selection.Type = 1 Then
-        If MsgBox(U("%NOSEL%"), vbYesNo + vbQuestion, U("%TITLE%")) <> vbYes Then Exit Sub
-        Set r = ActiveDocument.Content
-    Else
-        Set r = Selection.Range
+' ---------------------------------------------------------------- Litsenz
+Private Function HexBytes(ByVal h As String) As Byte()
+    Dim b() As Byte, i As Long
+    ReDim b(Len(h) \ 2 - 1)
+    For i = 0 To UBound(b)
+        b(i) = CByte("&H" & Mid$(h, i * 2 + 1, 2))
+    Next i
+    HexBytes = b
+End Function
+
+Private Function B64U(ByVal s As String) As Byte()
+    Dim el As Object
+    s = Replace(Replace(s, "-", "+"), "_", "/")
+    Do While Len(s) Mod 4 <> 0: s = s & "=": Loop
+    Set el = CreateObject("MSXML2.DOMDocument.6.0").createElement("b")
+    el.DataType = "bin.base64"
+    el.Text = s
+    B64U = el.nodeTypedValue
+End Function
+
+Private Function Utf8(b() As Byte) As String
+    Dim st As Object
+    Set st = CreateObject("ADODB.Stream")
+    st.Type = 1: st.Open: st.Write b
+    st.Position = 0: st.Type = 2: st.Charset = "utf-8"
+    Utf8 = st.ReadText
+    st.Close
+End Function
+
+Private Function CleanKey(ByVal k As String) As String
+    Dim i As Long, c As String, o As String
+    For i = 1 To Len(k)
+        c = Mid$(k, i, 1)
+        If c Like "[A-Za-z0-9._-]" Then o = o & c
+    Next i
+    CleanKey = o
+End Function
+
+' Litsenz, turshiltyn ognoo: APPDATA\MongolBichig\license.txt ("ner=utga" moruud).
+' (Click-to-Run Office SaveSetting-iig virtual registryd khadgaldag tul fail ashiglana.)
+Private Function CfgPath() As String
+    CfgPath = Environ$("APPDATA") & "\MongolBichig\license.txt"
+End Function
+
+Private Function CfgGet(ByVal k As String) As String
+    Dim f As Integer, ln As String, p As Long
+    On Error GoTo done
+    If Len(Dir$(CfgPath())) = 0 Then Exit Function
+    f = FreeFile
+    Open CfgPath() For Input As #f
+    Do While Not EOF(f)
+        Line Input #f, ln
+        p = InStr(ln, "=")
+        If p > 1 Then
+            If Left$(ln, p - 1) = k Then CfgGet = Trim$(Mid$(ln, p + 1))
+        End If
+    Loop
+done:
+    If f <> 0 Then Close #f
+End Function
+
+Private Sub CfgSet(ByVal k As String, ByVal v As String)
+    Dim f As Integer, ln As String, keep As String, dirp As String
+    On Error GoTo done
+    dirp = Environ$("APPDATA") & "\MongolBichig"
+    If Len(Dir$(dirp, vbDirectory)) = 0 Then MkDir dirp
+    If Len(Dir$(CfgPath())) > 0 Then
+        f = FreeFile
+        Open CfgPath() For Input As #f
+        Do While Not EOF(f)
+            Line Input #f, ln
+            If Len(ln) > 0 And Left$(ln, Len(k) + 1) <> k & "=" Then keep = keep & ln & vbCrLf
+        Loop
+        Close #f
     End If
-    Init
+    f = FreeFile
+    Open CfgPath() For Output As #f
+    Print #f, keep;
+    If Len(v) > 0 Then Print #f, k & "=" & v
+    Close #f
+    Exit Sub
+done:
+    If f <> 0 Then Close #f
+End Sub
+
+Private Function YmdToDate(ByVal s As String) As Date
+    YmdToDate = DateSerial(CLng(Left$(s, 4)), CLng(Mid$(s, 6, 2)), CLng(Mid$(s, 9, 2)))
+End Function
+
+Private Function EcdsaOk(pay() As Byte, sig() As Byte) As Boolean
+    Dim hA As LongPtr, hH As LongPtr, hK As LongPtr, blob() As Byte, hash(31) As Byte
+    blob = HexBytes(PUBHEX)
+    If BCryptOpenAlgorithmProvider(hH, StrPtr("SHA256"), 0, 0) <> 0 Then GoTo done
+    If BCryptHash(hH, 0, 0, pay(0), UBound(pay) + 1, hash(0), 32) <> 0 Then GoTo done
+    If BCryptOpenAlgorithmProvider(hA, StrPtr("ECDSA_P256"), 0, 0) <> 0 Then GoTo done
+    If BCryptImportKeyPair(hA, 0, StrPtr("ECCPUBLICBLOB"), hK, blob(0), UBound(blob) + 1, 0) <> 0 Then GoTo done
+    EcdsaOk = (BCryptVerifySignature(hK, 0, hash(0), 32, sig(0), 64, 0) = 0)
+done:
+    If hK <> 0 Then BCryptDestroyKey hK
+    If hA <> 0 Then BCryptCloseAlgorithmProvider hA, 0
+    If hH <> 0 Then BCryptCloseAlgorithmProvider hH, 0
+End Function
+
+' Garyn useg, khelberiig shalgana (khugatsaag bish)
+Private Function VerifyKey(ByVal key As String, ByRef nm As String, ByRef ex As String) As Boolean
+    Dim parts() As String, pay() As Byte, sig() As Byte, f() As String
+    On Error GoTo fail
+    key = CleanKey(key)
+    parts = Split(key, ".")
+    If UBound(parts) <> 1 Then Exit Function
+    If Len(parts(0)) < 8 Or Len(parts(1)) < 80 Then Exit Function
+    pay = B64U(parts(0))
+    sig = B64U(parts(1))
+    If UBound(sig) <> 63 Then Exit Function
+    If Not EcdsaOk(pay, sig) Then Exit Function
+    f = Split(Utf8(pay), "|")
+    If UBound(f) <> 3 Then Exit Function
+    If f(0) <> "MB1" Or Not (f(3) Like "####-##-##") Then Exit Function
+    nm = f(2): ex = f(3)
+    VerifyKey = True
+fail:
+End Function
+
+Public Sub MB_Refresh()
+    Dim k As String, nm As String, ex As String, st As String
+    LicChecked = True: LicOK = False: LicState = "": LicName = "": LicExp = "": LicLeft = 0
+    k = CfgGet("Key")
+    If Len(k) > 0 Then
+        If VerifyKey(k, nm, ex) Then
+            LicName = nm: LicExp = ex
+            LicLeft = YmdToDate(ex) - Date
+            If LicLeft >= 0 Then
+                LicOK = True: LicState = "licensed"
+                Exit Sub
+            End If
+            LicState = "expired"
+        End If
+    End If
+    st = CfgGet("TrialStart")
+    If Not (st Like "####-##-##") Then
+        st = Format$(Date, "yyyy\-mm\-dd")
+        CfgSet "TrialStart", st
+    End If
+    If LicState = "expired" Then Exit Sub
+    LicLeft = TRIAL_DAYS - (Date - YmdToDate(st))
+    If LicLeft > 0 Then LicOK = True: LicState = "trial" Else LicState = "trial-over"
+End Sub
+
+Public Function MB_CanUse() As Boolean
+    If Not LicChecked Then MB_Refresh
+    MB_CanUse = LicOK
+End Function
+
+Public Function MB_StatusText() As String
+    MB_Refresh
+    Select Case LicState
+    Case "licensed"
+        MB_StatusText = %S_LIC% & " " & LicName & vbLf & LicExp & " " & %S_UNTIL% & " (" & LicLeft & " " & %S_DAYS% & ")"
+    Case "trial"
+        MB_StatusText = %S_TRIAL% & " " & LicLeft & " " & %S_DAYS%
+    Case "expired"
+        MB_StatusText = LicName & ": " & %S_EXPIRED% & " " & LicExp
+    Case Else
+        MB_StatusText = %S_TRIALOVER%
+    End Select
+End Function
+
+Private Function ClipText() As String
+    Dim h As LongPtr, p As LongPtr, n As Long, s As String
+    If OpenClipboard(0) = 0 Then Exit Function
+    h = GetClipboardData(13)
+    If h <> 0 Then
+        p = GlobalLock(h)
+        If p <> 0 Then
+            n = lstrlenW(p)
+            If n > 0 And n < 4000 Then
+                s = String$(n, vbNullChar)
+                CopyMemory StrPtr(s), p, n * 2
+            End If
+            GlobalUnlock h
+        End If
+    End If
+    CloseClipboard
+    ClipText = s
+End Function
+
+Private Function Contact() As String
+    Contact = %CONTACT%
+End Function
+
+Public Sub MB_ShowLocked()
+    Dim c As String
+    c = Contact()
+    If Len(c) > 0 Then c = vbLf & vbLf & c
+    MsgBox MB_StatusText() & vbLf & vbLf & %S_HOWTO% & c, vbExclamation, MB_Title()
+End Sub
+
+' "Litsenz" tovch: sanakh oid (clipboard) tulkhuur baival idevkhjuulne, ugui bol tuluv kharuulna
+Public Sub MB_LicenseDialog()
+    Dim k As String, nm As String, ex As String, c As String
+    k = CleanKey(ClipText())
+    If Len(k) > 90 And InStr(k, ".") > 1 And k <> CfgGet("Key") Then
+        If VerifyKey(k, nm, ex) Then
+            If YmdToDate(ex) < Date Then
+                MsgBox %S_KEYOLD% & " " & ex, vbExclamation, MB_Title()
+                Exit Sub
+            End If
+            If MsgBox(%S_FOUND% & vbLf & vbLf & nm & vbLf & ex & " " & %S_UNTIL% & vbLf & vbLf & %S_ACTIVATE%, vbYesNo + vbQuestion, MB_Title()) = vbYes Then
+                CfgSet "Key", k
+                MB_Refresh
+                MsgBox %S_DONE% & vbLf & vbLf & MB_StatusText(), vbInformation, MB_Title()
+            End If
+            Exit Sub
+        Else
+            MsgBox %S_BADKEY%, vbExclamation, MB_Title()
+            Exit Sub
+        End If
+    End If
+    c = Contact()
+    If Len(c) > 0 Then c = vbLf & vbLf & c
+    MsgBox MB_StatusText() & vbLf & vbLf & %S_HOWTO% & c & vbLf & vbLf & "v" & MB_VERSION, vbInformation, MB_Title()
+End Sub
+
+Public Sub MB_RemoveLicense()
+    On Error Resume Next
+    CfgSet "Key", ""
+    MB_Refresh
+End Sub
+'''
+
+WORD = r'''Attribute VB_Name = "MongolBichigWord"
+' Mongol bichig - Word. gen.py-aar uusgesen.
+Option Explicit
+
+Public Sub MB_RibbonConvert(control As IRibbonControl)
+    KirillToMongol
+End Sub
+
+Public Sub MB_RibbonConvertAll(control As IRibbonControl)
+    If MsgBox(%S_ALLQ%, vbYesNo + vbQuestion, MB_Title()) = vbYes Then ConvertRange ActiveDocument.Content
+End Sub
+
+Public Sub MB_RibbonLicense(control As IRibbonControl)
+    MB_LicenseDialog
+End Sub
+
+' Songoson tekstiig (songoogui bol asuugaad buh barimtyg) khorvuulne
+Public Sub KirillToMongol()
+    If Documents.Count = 0 Then Exit Sub
+    If Selection.Type = wdSelectionIP Or Selection.Type = wdNoSelection Then
+        If MsgBox(%S_NOSEL%, vbYesNo + vbQuestion, MB_Title()) <> vbYes Then Exit Sub
+        ConvertRange ActiveDocument.Content
+    Else
+        ConvertRange Selection.Range
+    End If
+End Sub
+
+Private Sub ConvertRange(ByVal r As Range)
+    Dim para As Paragraph, pr As Range, nt As String, last As String, n As Long, ur As Object
+    If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+    On Error Resume Next
+    Set ur = Application.UndoRecord
+    ur.StartCustomRecord MB_Title()
+    On Error GoTo 0
     Application.ScreenUpdating = False
     For Each para In r.Paragraphs
         Set pr = para.Range.Duplicate
@@ -321,24 +628,143 @@ Public Sub KirillToMongol()
         If pr.End > r.End Then pr.End = r.End
         Do While pr.End > pr.Start
             last = Right$(pr.Text, 1)
-            If last = vbCr Or last = Chr(7) Then pr.MoveEnd 1, -1 Else Exit Do
+            If last = vbCr Or last = Chr(7) Then pr.MoveEnd wdCharacter, -1 Else Exit Do
         Loop
         If pr.End > pr.Start Then
-            nt = MongolConvert(pr.Text)
-            If nt <> pr.Text Then
+            If MB_HasCyr(pr.Text) Then
+                nt = MongolConvert(pr.Text)
                 pr.Text = nt
-                pr.Font.Name = "Mongolian Baiti"
-                pr.Font.NameOther = "Mongolian Baiti"
-                pr.Font.NameBi = "Mongolian Baiti"
+                pr.Font.Name = MB_FONT
+                pr.Font.NameOther = MB_FONT
+                pr.Font.NameBi = MB_FONT
+                n = n + 1
             End If
         End If
     Next para
     Application.ScreenUpdating = True
-    Application.StatusBar = U("%DONE%")
+    If Not ur Is Nothing Then ur.EndCustomRecord
+    If n = 0 Then
+        MsgBox %S_NOCYR%, vbInformation, MB_Title()
+    Else
+        Application.StatusBar = %S_CONVERTED% & " (" & n & ")"
+    End If
 End Sub
 '''
-vba = (vba.replace('%DICT%', dict_lines).replace('%SUFS%', suf_s).replace('%SUFK%', suf_k)
-       .replace('%NOSEL%', MSG_NOSEL).replace('%DONE%', MSG_DONE).replace('%TITLE%', MSG_TITLE))
-assert all(ord(c) < 128 for c in vba)
-open('MongolBichig.bas', 'w', newline='\r\n').write(vba)
-print(len(vba.splitlines()))
+
+EXCEL = r'''Attribute VB_Name = "MongolBichigExcel"
+' Mongol bichig - Excel. gen.py-aar uusgesen.
+Option Explicit
+
+Private Warned As Boolean
+
+' Tomyo: =MONGOL(A1)
+Public Function MONGOL(ByVal text As Variant) As Variant
+    If IsError(text) Then MONGOL = text: Exit Function
+    If Not MB_CanUse() Then MONGOL = %S_NEEDLIC%: Exit Function
+    MONGOL = MongolConvert(CStr(text))
+End Function
+
+Public Sub MB_RibbonConvert(control As IRibbonControl)
+    MongolConvertCells
+End Sub
+
+Public Sub MB_RibbonLicense(control As IRibbonControl)
+    MB_LicenseDialog
+    Application.CalculateFull
+End Sub
+
+' Songoson nuduudiin kirill tekstiig khorvuulne (tomyotoi nuded khurekhgui)
+Public Sub MongolConvertCells()
+    Dim rng As Range, c As Range, n As Long, v As String
+    If TypeName(Selection) <> "Range" Then Exit Sub
+    If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+    If Selection.Cells.CountLarge = 1 Then
+        Set rng = Selection
+    Else
+        On Error Resume Next
+        Set rng = Selection.SpecialCells(xlCellTypeConstants, xlTextValues)
+        On Error GoTo 0
+    End If
+    If rng Is Nothing Then MsgBox %S_NOCYR%, vbInformation, MB_Title(): Exit Sub
+    If Not Warned Then
+        If MsgBox(%S_NOUNDO%, vbOKCancel + vbInformation, MB_Title()) <> vbOK Then Exit Sub
+        Warned = True
+    End If
+    Application.ScreenUpdating = False
+    For Each c In rng.Cells
+        If Not c.HasFormula And VarType(c.Value) = vbString Then
+            v = c.Value
+            If MB_HasCyr(v) Then
+                c.Value = MongolConvert(v)
+                c.Font.Name = MB_FONT
+                n = n + 1
+            End If
+        End If
+    Next c
+    Application.ScreenUpdating = True
+    If n = 0 Then
+        MsgBox %S_NOCYR%, vbInformation, MB_Title()
+    Else
+        Application.StatusBar = %S_CONVERTED% & " (" & n & ")"
+    End If
+End Sub
+'''
+
+S = {
+    'S_LIC': 'Лицензтэй:', 'S_UNTIL': 'хүртэл хүчинтэй', 'S_DAYS': 'хоног',
+    'S_TRIAL': 'Үнэгүй туршилт: үлдсэн', 'S_EXPIRED': 'лицензийн хугацаа дууссан:',
+    'S_TRIALOVER': 'Үнэгүй туршилтын хугацаа дууслаа.',
+    'S_HOWTO': 'Лиценз оруулах: илгээсэн түлхүүрээ хуулаад (Ctrl+C) «Лиценз» товчийг дарна уу.',
+    'S_KEYOLD': 'Энэ түлхүүрийн хугацаа дууссан байна:',
+    'S_FOUND': 'Санах ойд лицензийн түлхүүр байна:', 'S_ACTIVATE': 'Энэ компьютерт идэвхжүүлэх үү?',
+    'S_DONE': 'Лиценз идэвхжлээ. Баярлалаа!',
+    'S_BADKEY': 'Санах ойд байгаа түлхүүр буруу байна. Түлхүүрээ бүтнээр нь дахин хуулна уу.',
+    'S_ALLQ': 'Бүх баримтын кирилл текстийг монгол бичигт хөрвүүлэх үү?',
+    'S_NOSEL': 'Текст сонгоогүй байна. Бүх баримтыг хөрвүүлэх үү?',
+    'S_NOCYR': 'Хөрвүүлэх кирилл текст олдсонгүй.',
+    'S_CONVERTED': 'Монгол бичигт хөрвүүллээ',
+    'S_NEEDLIC': '#ЛИЦЕНЗ',
+    'S_NOUNDO': 'Excel-д макроны өөрчлөлтийг Ctrl+Z-ээр буцаах боломжгүй. Шаардлагатай бол файлаа хадгалаад үргэлжлүүлнэ үү.',
+}
+
+def fill(t):
+    t = (t.replace('%DICT%', dict_lines).replace('%SUFS%', suf_s).replace('%SUFK%', suf_k)
+          .replace('%PUBHEX%', PUBHEX).replace('%TRIAL%', str(int(P.get('trialDays', 14))))
+          .replace('%FONT%', P.get('font', 'Mongolian Baiti')).replace('%VERSION%', P['version'])
+          .replace('%TITLE%', M(P.get('shortName', 'Монгол бичиг'))).replace('%CONTACT%', CONTACT))
+    for k, v in S.items():
+        t = t.replace('%' + k + '%', M(v))
+    left = re.findall(r'%[A-Z_]+%', t)
+    assert not left, left
+    assert all(ord(c) < 128 for c in t)
+    return t
+
+for name, src in (('MongolBichigCore', CORE), ('MongolBichigWord', WORD), ('MongolBichigExcel', EXCEL)):
+    with open(os.path.join(OUT, name + '.bas'), 'w', newline='\r\n', encoding='ascii') as f:
+        f.write(fill(src))
+
+def ribbon(tab, buttons):
+    b = '\n'.join(buttons)
+    return f'''<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+  <ribbon>
+    <tabs>
+      <tab idMso="{tab}">
+        <group id="mbGroup" label="{P.get('shortName', 'Монгол бичиг')}" image="mbicon">
+{b}
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>
+'''
+
+BTN_CONV = '          <button id="mbConvert" label="Хөрвүүлэх" size="large" image="mbicon" onAction="MB_RibbonConvert" screentip="Монгол бичигт хөрвүүлэх" supertip="%s"/>'
+BTN_ALL = '          <button id="mbConvertAll" label="Бүх баримт" size="normal" imageMso="SelectAll" onAction="MB_RibbonConvertAll" screentip="Бүх баримтыг хөрвүүлэх" supertip="Баримтын бүх кирилл текстийг монгол бичигт хөрвүүлнэ."/>'
+BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="normal" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах. Түлхүүрээ хуулаад (Ctrl+C) дарахад идэвхжинэ."/>'
+
+open(os.path.join(OUT, 'customUI-word.xml'), 'w', encoding='utf-8').write(
+    ribbon('TabHome', [BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_ALL, BTN_LIC]))
+open(os.path.join(OUT, 'customUI-excel.xml'), 'w', encoding='utf-8').write(
+    ribbon('TabHome', [BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)', BTN_LIC]))
+
+print('dist/vba:', ', '.join(sorted(os.listdir(OUT))))

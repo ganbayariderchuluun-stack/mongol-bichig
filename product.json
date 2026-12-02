@@ -1,0 +1,14 @@
+{
+  "name": "Монгол бичиг хөрвүүлэгч",
+  "shortName": "Монгол бичиг",
+  "version": "1.0.0",
+  "publisher": "TODO: борлуулагчийн нэр",
+  "contactPhone": "TODO: утас",
+  "contactEmail": "TODO: имэйл",
+  "priceYear": "TODO: жилийн үнэ",
+  "baseUrl": "https://mongol-bichig.pages.dev",
+  "addinId": "9b8cb281-e441-4fe4-9af3-1b95a702e5ed",
+  "installerId": "dc0f36d7-598d-4b94-8dba-c914f0321c7f",
+  "font": "Mongolian Baiti",
+  "trialDays": 14
+}
