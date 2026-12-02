@@ -3,6 +3,9 @@
 //                                            out.txt-д "буруу<TAB>зөв" мөрөөр бичнэ.
 //                                            Гаралтын код: 0 = хэрэглэх, 1 = болих/алдаа, 2 = алдаа олдсонгүй
 //   MongolSpell.exe /batch <in> <out>      — тест: мөр бүрийн үгэнд "үг<TAB>1|0<TAB>санал|санал" (JS-тэй харьцуулна)
+//   MongolSpell.exe /watch <WINWORD pid>   — Word-ын харагдаж буй хуудсыг тогтмол шалгаж, алдаатай үгийн доор
+//                                            улаан долгион зурна (баримтад хүрэхгүй, тунгалаг давхарга цонх).
+//                                            Word хаагдах эсвэл %APPDATA%\MongolBichig\underline-off.txt үүсэхэд гарна.
 // Хөдөлгүүр нь spell/hunspell.js-тэй яг ижил алгоритм (tools/spelltest.js, tools/spellparity.js).
 // Толь: mn_MN (LPPL 1.3) — exe-ийн дэргэдэх dict\ хавтаст өөрчлөгдөөгүйгээр.
 using System;
@@ -418,6 +421,8 @@ static class Program
                 File.WriteAllText(args[2], sb.ToString(), new UTF8Encoding(false));
                 return 0;
             }
+            if (args.Length >= 2 && args[0] == "/watch")
+                return Underline.Run(int.Parse(args[1]));
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length < 2)
@@ -434,6 +439,242 @@ static class Program
         {
             MessageBox.Show(e.Message, SpellForm.Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Бичих явцад доогуур зурах
+// Word-д монгол хэлний зөв бичгийн хэрэгсэл байхгүй тул өөрөө улаан долгион зурдаггүй, VBA-аас зурах арга ч
+// байхгүй. Тиймээс Word-ын баримтын талбар (_WwG) дээр хулганы даралтыг нэвтрүүлдэг тунгалаг цонх тавьж,
+// Word-ын object model-оор (AccessibleObjectFromWindow → Window) харагдаж буй хэсгийн алдаатай үгсийн
+// байрлалыг (Window.GetPoint) авч зурна. Баримт, Undo, хадгалсан файлд юу ч нэмэгдэхгүй.
+static class Underline
+{
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr p, IntPtr after, string cls, string title);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SetWindowLongPtrW(IntPtr h, int i, IntPtr v);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
+    [System.Runtime.InteropServices.DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h, uint id, ref Guid iid, [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.IDispatch)] out object o);
+    public struct RECT { public int L, T, R, B; }
+
+    public static string OffFlag { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"MongolBichig\underline-off.txt"); } }
+
+    static Speller sp;
+    static readonly Dictionary<string, bool> cache = new Dictionary<string, bool>();
+    static DateTime userDictTime;
+    static System.Diagnostics.Process word;
+    static Overlay ov;
+    static IntPtr target, wwgCached;
+    static dynamic winCached;
+    static string lastKey;
+    static float pxPerPt;
+    public static string LogPath, PngPath;   // тест: зурсан үгс (MB_UNDERLINE_LOG), Word + зураасны зураг (MB_UNDERLINE_PNG); фокусгүй ч шинэчилнэ
+
+    public static int Run(int pid)
+    {
+        bool created;
+        using (var mx = new Mutex(true, @"Local\MongolBichigUnderline_" + pid, out created))
+        {
+            if (!created) return 0;
+            try { word = System.Diagnostics.Process.GetProcessById(pid); } catch { return 0; }
+            try { if (!SetProcessDpiAwarenessContext(new IntPtr(-4))) SetProcessDPIAware(); } catch { try { SetProcessDPIAware(); } catch { } }
+            LogPath = Environment.GetEnvironmentVariable("MB_UNDERLINE_LOG");
+            PngPath = Environment.GetEnvironmentVariable("MB_UNDERLINE_PNG");
+            sp = Program.Load();
+            userDictTime = File.Exists(Program.UserDictPath) ? File.GetLastWriteTimeUtc(Program.UserDictPath) : DateTime.MinValue;
+            ov = new Overlay();
+            var tm = new System.Windows.Forms.Timer { Interval = 400 };
+            tm.Tick += delegate { Tick(); };
+            tm.Start();
+            Application.Run();
+        }
+        return 0;
+    }
+
+    static bool IsWordTop(IntPtr h)
+    {
+        if (h == IntPtr.Zero) return false;
+        int p; GetWindowThreadProcessId(h, out p);
+        if (p != word.Id) return false;
+        var sb = new StringBuilder(64); GetClassNameW(h, sb, 64);
+        return sb.ToString() == "OpusApp";
+    }
+
+    static bool Correct(string w)
+    {
+        bool ok;
+        if (!cache.TryGetValue(w, out ok)) { ok = sp.Check(w); cache[w] = ok; }
+        return ok;
+    }
+
+    static void ReloadUserDict()
+    {
+        try
+        {
+            if (!File.Exists(Program.UserDictPath)) return;
+            var t = File.GetLastWriteTimeUtc(Program.UserDictPath);
+            if (t == userDictTime) return;
+            userDictTime = t;
+            foreach (var l in File.ReadAllLines(Program.UserDictPath, Encoding.UTF8)) { var w = l.Trim(); if (w.Length > 0) sp.AddWord(w); }
+            cache.Clear(); lastKey = null;
+        }
+        catch { }
+    }
+
+    static void Hide() { if (ov.Visible) ov.Hide(); lastKey = null; }
+    static void Dbg(string s) { if (LogPath != null) try { File.AppendAllText(LogPath + ".dbg", DateTime.Now.ToString("HH:mm:ss.fff ") + s + "\r\n", new UTF8Encoding(false)); } catch { } }
+
+    static void Tick()
+    {
+        word.Refresh();
+        if (word.HasExited || File.Exists(OffFlag)) { Application.Exit(); return; }
+        ReloadUserDict();
+        var fg = GetForegroundWindow();
+        if (IsWordTop(fg)) target = fg;
+        else if (LogPath != null) { word.Refresh(); if (IsWordTop(word.MainWindowHandle)) target = word.MainWindowHandle; }
+        else if (fg == ov.Handle) { }
+        else if (target != IntPtr.Zero && IsWindow(target) && ov.Visible) return;   // өөр програм идэвхтэй: зурсан хэвээр
+        if (target == IntPtr.Zero || !IsWindow(target) || IsIconic(target) || !IsWindowVisible(target)) { Dbg("no target " + target); Hide(); return; }
+        IntPtr wwf = FindWindowExW(target, IntPtr.Zero, "_WwF", null);
+        IntPtr wwb = wwf == IntPtr.Zero ? IntPtr.Zero : FindWindowExW(wwf, IntPtr.Zero, "_WwB", null);
+        IntPtr wwg = wwb == IntPtr.Zero ? IntPtr.Zero : FindWindowExW(wwb, IntPtr.Zero, "_WwG", null);
+        if (wwg == IntPtr.Zero || !IsWindowVisible(wwg)) { Dbg("no _WwG wwf=" + wwf + " wwb=" + wwb + " wwg=" + wwg); Hide(); return; }
+        RECT rc; GetWindowRect(wwg, out rc);
+        try
+        {
+            if (wwg != wwgCached || winCached == null)
+            {
+                object o; var iid = new Guid("00020400-0000-0000-C000-000000000046");
+                int hr = AccessibleObjectFromWindow(wwg, 0xFFFFFFF0, ref iid, out o);
+                if (hr != 0 || o == null) { Dbg("AccessibleObjectFromWindow hr=" + hr); Hide(); return; }
+                winCached = o; wwgCached = wwg;
+            }
+            Scan(winCached, rc);
+        }
+        catch (Exception ex) { Dbg("scan: " + ex.GetType().Name + " " + ex.Message); winCached = null; }   // Word завгүй (RPC_E_CALL_REJECTED г.м.) — дараагийн удаа
+    }
+
+    static dynamic PointRange(dynamic win, int x, int y)
+    {
+        try
+        {
+            dynamic r = win.RangeFromPoint(x, y);
+            if (r != null && (int)r.StoryType == 1) return r;   // wdMainTextStory
+        }
+        catch { }
+        return null;
+    }
+
+    static void Scan(dynamic win, RECT rc)
+    {
+        dynamic doc = win.Document;
+        int docEnd = (int)doc.Content.End;
+        dynamic sel = win.Selection;
+        int selS = (int)sel.Start, selE = (int)sel.End, selStory = (int)sel.StoryType;
+        // харагдаж буй хэсэг: дээд, доод талын цэгээс
+        int s = -1, e = -1, cx = (rc.L + rc.R) / 2, h = rc.B - rc.T;
+        for (int k = 0; k <= 8 && s < 0; k++) { var r = PointRange(win, cx, rc.T + 4 + k * h / 10); if (r != null) s = (int)r.Start; }
+        for (int k = 0; k <= 8 && e < 0; k++) { var r = PointRange(win, cx, rc.B - 4 - k * h / 10); if (r != null) e = (int)r.End; }
+        if (s < 0 || e < 0 || e < s) { int c = selStory == 1 ? selS : 0; s = c - 4000; e = c + 4000; }
+        s = Math.Max(0, s - 300); e = Math.Min(docEnd, e + 600);
+        if (e - s > 40000) e = s + 40000;
+        string text = (string)doc.Range(s, e).Text ?? "";
+        string key = wwgCached.ToInt64() + "|" + rc.L + "," + rc.T + "," + rc.R + "," + rc.B + "|" + s + "|" + selS + "|" + win.ActivePane.VerticalPercentScrolled + "|" + win.ActivePane.HorizontalPercentScrolled + "|" + win.View.Zoom.Percentage + "|" + text.GetHashCode() + "|" + text.Length;
+        if (key == lastKey && ov.Visible) return;
+        var marks = new List<Rectangle>();
+        pxPerPt = 0;
+        var logw = LogPath != null ? new List<string>() : null;
+        foreach (var t in Speller.Tokenize(text))
+        {
+            if (marks.Count >= 400) break;
+            int a = s + t.Start, b = s + t.End;
+            if (selStory == 1 && selS == selE && selS > a && selS <= b) continue;   // одоо бичиж буй үг (курсор дотор/төгсгөлд)
+            if (Correct(t.Word)) continue;
+            dynamic r = doc.Range(a, b);
+            if ((string)r.Text != t.Word) continue;   // талбар (field) г.м.-ээс байрлал зөрвөл алгасна
+            int l, tp, w, hh;
+            win.GetPoint(out l, out tp, out w, out hh, r);
+            if (w <= 0 || hh <= 0) continue;
+            // догол мөрийн сүүлчийн мөрийн өндөрт «дараах зай» (SpaceAfter) орсон байдаг — хасна
+            try
+            {
+                dynamic para = r.Paragraphs.Item(1);
+                int pe = (int)para.Range.End;
+                if ((int)doc.Range(pe - 1, pe - 1).Information(10) == (int)r.Information(10))
+                {
+                    if (pxPerPt == 0) { uint dpi = 96; try { dpi = GetDpiForWindow(wwgCached); } catch { } pxPerPt = dpi / 72f * (float)win.View.Zoom.Percentage / 100f; }
+                    int sa = (int)Math.Round((float)para.SpaceAfter * pxPerPt);
+                    if (sa > 0 && hh - sa >= 4) hh -= sa;
+                }
+            }
+            catch { }
+            var box = new Rectangle(l - rc.L, tp - rc.T, w, hh);
+            if (box.Bottom < 0 || box.Top > rc.B - rc.T) continue;
+            marks.Add(box);
+            if (logw != null) logw.Add(t.Word);
+        }
+        lastKey = key;
+        ov.Show(target, rc, marks);
+        if (logw != null) try { File.WriteAllText(LogPath, string.Join("\n", logw), new UTF8Encoding(false)); } catch { }
+        if (PngPath != null) try
+        {
+            using (var bmp = new Bitmap(rc.R - rc.L, rc.B - rc.T))
+            {
+                using (var g = Graphics.FromImage(bmp)) { var hdc = g.GetHdc(); PrintWindow(wwgCached, hdc, 2); g.ReleaseHdc(hdc); ov.PaintMarks(g); }
+                bmp.Save(PngPath, System.Drawing.Imaging.ImageFormat.Png);
+            }
+        }
+        catch { }
+    }
+
+    class Overlay : Form
+    {
+        List<Rectangle> marks = new List<Rectangle>();
+        IntPtr owner;
+        public Overlay()
+        {
+            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
+            BackColor = Color.Magenta; TransparencyKey = Color.Magenta; DoubleBuffered = true;
+            Text = "Монгол бичиг — доогуур зураас";
+            var _ = Handle;
+        }
+        protected override CreateParams CreateParams
+        {
+            get { var cp = base.CreateParams; cp.ExStyle |= 0x80000 | 0x20 | 0x8000000 | 0x80; return cp; }   // LAYERED|TRANSPARENT|NOACTIVATE|TOOLWINDOW
+        }
+        protected override bool ShowWithoutActivation { get { return true; } }
+        public void Show(IntPtr own, RECT rc, List<Rectangle> m)
+        {
+            if (own != owner) { SetWindowLongPtrW(Handle, -8, own); owner = own; }   // GWLP_HWNDPARENT: Word-ын дээр, бусад програмын доор
+            marks = m;
+            SetWindowPos(Handle, IntPtr.Zero, rc.L, rc.T, rc.R - rc.L, rc.B - rc.T, 0x0010 | 0x0004 | 0x0040);   // NOACTIVATE|NOZORDER|SHOWWINDOW
+            if (!Visible) Visible = true;
+            Invalidate();
+        }
+        protected override void OnPaint(PaintEventArgs pe) { PaintMarks(pe.Graphics); }
+        public void PaintMarks(Graphics g)
+        {
+            float sc = g.DpiX / 96f;
+            int amp = Math.Max(1, (int)Math.Round(1.5 * sc)), step = Math.Max(2, (int)Math.Round(2 * sc));
+            using (var pen = new Pen(Color.FromArgb(230, 0, 0), Math.Max(1f, (float)Math.Floor(sc))))
+                foreach (var b in marks)
+                {
+                    int y = b.Bottom - amp - 1;
+                    var pts = new List<Point>();
+                    bool up = true;
+                    for (int x = b.Left; x <= b.Right; x += step, up = !up) pts.Add(new Point(x, up ? y - amp : y + amp));
+                    if (pts.Count >= 2) g.DrawLines(pen, pts.ToArray());
+                }
         }
     }
 }

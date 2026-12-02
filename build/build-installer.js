@@ -42,7 +42,7 @@ execFileSync(csc, [
   '/out:' + spellExe,
   '/win32icon:' + path.join(ROOT, 'assets', 'app.ico'),
   '/win32manifest:' + path.join(ROOT, 'installer', 'app.manifest'),
-  '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Core.dll',
+  '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Core.dll', '/r:Microsoft.CSharp.dll',
   path.join(ROOT, 'spell', 'MongolSpell.cs'), path.join(GEN, 'SpellProduct.g.cs'),
 ], { stdio: 'inherit' });
 

@@ -891,6 +891,8 @@ WORD = r'''Attribute VB_Name = "MongolBichigWord"
 ' Mongol bichig - Word. gen.py-aar uusgesen.
 Option Explicit
 
+Private Declare PtrSafe Function GetCurrentProcessId Lib "kernel32" () As Long
+
 Public Sub MB_RibbonConvert(control As IRibbonControl)
     KirillToMongol
 End Sub
@@ -913,6 +915,54 @@ End Sub
 
 Public Sub MongolAvtomatZasvar()
     MB_AutoCorrectDialog
+End Sub
+
+' ---------------- Bichikh yavtsad aldaatai ugiin door ulaan zuraas (MongolSpell.exe /watch <pid>)
+' Barimtad yu ch nemekhgui: exe ni Word-iin deer tunglag tsonkhoor zurna. Untraakh: underline-off.txt
+Private Function MB_UlFlag() As String
+    MB_UlFlag = Environ$("APPDATA") & "\MongolBichig\underline-off.txt"
+End Function
+
+Private Function MB_UlOn() As Boolean
+    MB_UlOn = (Len(Dir$(MB_UlFlag())) = 0)
+End Function
+
+' Word ekhlekhed (STARTUP-iin global template) ooroo ajillana
+Public Sub AutoExec()
+    MongolDoogurZurahEkhluulekh
+End Sub
+
+Public Sub MongolDoogurZurahEkhluulekh()
+    Dim exe As String
+    On Error Resume Next
+    If Not MB_UlOn() Then Exit Sub
+    If Not MB_CanUse() Then Exit Sub
+    exe = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\MongolSpell.exe"
+    If Len(Dir$(exe)) = 0 Then Exit Sub
+    Shell Chr$(34) & exe & Chr$(34) & " /watch " & GetCurrentProcessId(), vbNormalNoFocus
+End Sub
+
+Public Sub MB_UnderlinePressed(control As IRibbonControl, ByRef returnedVal)
+    returnedVal = MB_UlOn()
+End Sub
+
+Public Sub MB_RibbonUnderline(control As IRibbonControl, pressed As Boolean)
+    Dim dirp As String, f As Integer
+    On Error Resume Next
+    If pressed Then
+        If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+        Kill MB_UlFlag()
+        MongolDoogurZurahEkhluulekh
+        Application.StatusBar = %S_UL_ON%
+    Else
+        dirp = Environ$("APPDATA") & "\MongolBichig"
+        If Len(Dir$(dirp, vbDirectory)) = 0 Then MkDir dirp
+        f = FreeFile
+        Open MB_UlFlag() For Output As #f
+        Print #f, "off"
+        Close #f
+        Application.StatusBar = %S_UL_OFF%
+    End If
 End Sub
 
 ' Kirill tekstiin zuv bichig: songoson (songoogui bol buh) barimt
@@ -1180,6 +1230,8 @@ S = {
     'S_AC_HOW': 'Одоо «хүмүсийн» гэж бичээд зай дарахад «хүмүүсийн» болно. «Зөв бичиг» цонхонд сонгосон засвар ч автоматаар нэмэгдэнэ.',
     'S_AC_REMOVED': 'Автомат засвараас хаслаа:',
     'S_AC_LEARNED': 'автомат засварт нэмэв',
+    'S_UL_ON': 'Бичих явцад алдаатай үгийн доогуур улаанаар зурна.',
+    'S_UL_OFF': 'Доогуур зурахыг унтраалаа.',
     'S_NOUNDO':'Excel-д макроны өөрчлөлтийг Ctrl+Z-ээр буцаах боломжгүй. Шаардлагатай бол файлаа хадгалаад үргэлжлүүлнэ үү.',
 }
 
@@ -1205,7 +1257,9 @@ for name, src in (('MongolBichigCore', CORE), ('MongolBichigWord', WORD), ('Mong
 BTN_SPELL = '          <button id="mbSpell" label="Зөв бичиг" size="large" imageMso="Spelling" onAction="MB_RibbonSpell" screentip="Кирилл текстийн зөв бичиг" supertip="Сонгосон (сонгоогүй бол бүх) кирилл текстийн алдаатай үгсийг олж, засах санал гаргана. Толь: mn_MN (Hunspell)."/>' + '\n' + \
     '          <button id="mbAutoCorrect" label="Автомат засвар" size="normal" imageMso="AutoCorrect" onAction="MB_RibbonAutoCorrect" screentip="Бичих явцад автоматаар засах" supertip="Түгээмэл алдааны жагсаалтыг Office-ийн автомат засварт (AutoCorrect) нэмэх эсвэл хасах. Нэмсний дараа алдаатай үг бичээд зай дарахад өөрөө засагдана."/>'
 
-def ribbon(tab, buttons):
+BTN_UNDERLINE = '          <toggleButton id="mbUnderline" label="Доогуур зурах" size="normal" imageMso="Underline" getPressed="MB_UnderlinePressed" onAction="MB_RibbonUnderline" screentip="Бичих явцад алдааг доогуур зурах" supertip="Кирилл текстийн алдаатай үгийн доогуур улаан долгион зурна (Word-ын зөв бичгийн шалгагч шиг). Баримтад юу ч нэмэгдэхгүй — хэвлэх, хадгалахад харагдахгүй."/>'
+
+def ribbon(tab, buttons, spell=BTN_SPELL):
     b = '\n'.join(buttons)
     return f'''<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
   <ribbon>
@@ -1215,7 +1269,7 @@ def ribbon(tab, buttons):
 {b}
         </group>
         <group id="mbSpellGroup" label="Зөв бичиг" imageMso="Spelling">
-{BTN_SPELL}
+{spell}
         </group>
       </tab>
     </tabs>
@@ -1228,7 +1282,7 @@ BTN_ALL = '          <button id="mbConvertAll" label="Бүх баримт" size=
 BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="normal" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах. Түлхүүрээ хуулаад (Ctrl+C) дарахад идэвхжинэ."/>'
 
 open(os.path.join(OUT, 'customUI-word.xml'), 'w', encoding='utf-8').write(
-    ribbon('TabHome', [BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_ALL, BTN_LIC]))
+    ribbon('TabHome', [BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_ALL, BTN_LIC], BTN_SPELL + '\n' + BTN_UNDERLINE))
 open(os.path.join(OUT, 'customUI-excel.xml'), 'w', encoding='utf-8').write(
     ribbon('TabHome', [BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)', BTN_LIC]))
 
