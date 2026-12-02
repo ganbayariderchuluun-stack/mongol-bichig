@@ -927,7 +927,11 @@ Private Function MB_UlOn() As Boolean
     MB_UlOn = (Len(Dir$(MB_UlFlag())) = 0)
 End Function
 
-' Word ekhlekhed (STARTUP-iin global template) ooroo ajillana
+' Word ekhlekhed: tuuz achaalagdakhad (barimt neegdsenees ~15 sek-iin daraa). AutoExec ekhlel delgetstei Word-d duudagdakhgui.
+Public Sub MB_RibbonLoad(ribbon As IRibbonUI)
+    MongolDoogurZurahEkhluulekh
+End Sub
+
 Public Sub AutoExec()
     MongolDoogurZurahEkhluulekh
 End Sub
@@ -1259,9 +1263,9 @@ BTN_SPELL = '          <button id="mbSpell" label="Зөв бичиг" size="larg
 
 BTN_UNDERLINE = '          <toggleButton id="mbUnderline" label="Доогуур зурах" size="normal" imageMso="Underline" getPressed="MB_UnderlinePressed" onAction="MB_RibbonUnderline" screentip="Бичих явцад алдааг доогуур зурах" supertip="Кирилл текстийн алдаатай үгийн доогуур улаан долгион зурна (Word-ын зөв бичгийн шалгагч шиг). Баримтад юу ч нэмэгдэхгүй — хэвлэх, хадгалахад харагдахгүй."/>'
 
-def ribbon(tab, buttons, spell=BTN_SPELL):
+def ribbon(tab, buttons, spell=BTN_SPELL, onload=''):
     b = '\n'.join(buttons)
-    return f'''<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+    return f'''<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui"{onload}>
   <ribbon>
     <tabs>
       <tab idMso="{tab}">
@@ -1282,7 +1286,7 @@ BTN_ALL = '          <button id="mbConvertAll" label="Бүх баримт" size=
 BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="normal" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах. Түлхүүрээ хуулаад (Ctrl+C) дарахад идэвхжинэ."/>'
 
 open(os.path.join(OUT, 'customUI-word.xml'), 'w', encoding='utf-8').write(
-    ribbon('TabHome', [BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_ALL, BTN_LIC], BTN_SPELL + '\n' + BTN_UNDERLINE))
+    ribbon('TabHome', [BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_ALL, BTN_LIC], BTN_SPELL + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"'))
 open(os.path.join(OUT, 'customUI-excel.xml'), 'w', encoding='utf-8').write(
     ribbon('TabHome', [BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)', BTN_LIC]))
 
