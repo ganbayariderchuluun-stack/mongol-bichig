@@ -24,6 +24,10 @@ Mac / вэб Office: `manifest.xml`-ээр Office Add-in болгон нэмнэ
 
 [mn_MN Hunspell толь](third_party/mn_MN/README_mn_MN.txt) (© 2020–2026 Batmunkh Dorjgotov, LPPL 1.3 — [`lppl.txt`](third_party/mn_MN/lppl.txt)). Толийг **өөрчлөхгүйгээр**, README болон лицензийн хамт түгээнэ (суулгагч `dict\`, Add-in `addin/dict/`). Толийг уншдаг хөдөлгүүр нь өөрийн бичсэн, Hunspell-тэй нийцтэй: `spell/hunspell.js` (Add-in) ба `spell/MongolSpell.cs` (Word/Excel-ийн туслах цонх) — хоёулаа яг ижил үр дүн өгдөг.
 
+### Монгол бичгийн үгийн сан
+
+Хөрвүүлэлтийн үгийн сангийн ихэнх хэсгийг [Викитоль (Wiktionary)](https://en.wiktionary.org/)-ийн монгол үгсээс [kaikki.org](https://kaikki.org/dictionary/Mongolian/)-ийн задалсан өгөгдлөөр авсан ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)): `dict/script-wiktionary.tsv`. Энэ хүснэгт (болон түүнээс үүсгэсэн `conv-dict.js`, `mongol-script.txt`) мөн CC BY-SA 4.0 лицензтэй. Гараар нэмсэн засвар `dict/script-manual.tsv`.
+
 ## Борлуулагчид — лиценз олгох
 
 ```powershell

@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
   function Step($name, [scriptblock]$cmd) { Write-Host "== $name"; & $cmd; if ($LASTEXITCODE) { throw "$name failed ($LASTEXITCODE)" } }
+  Step 'dictionary' { node tools/dict-build.js }
   Step 'data.json' { node -e "const {data}=require('./conv.js');require('fs').writeFileSync('data.json',JSON.stringify(data))" }
   Step 'VBA modules' { py -I gen.py }
   Step '.dotm / .xlam' { py -I build/vbaproj.py }

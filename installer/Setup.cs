@@ -117,6 +117,7 @@ static class Setup
             foreach (var p in Process.GetProcessesByName("MongolSpell")) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
             Extract("MongolSpell.exe", Path.Combine(InstallDir, "MongolSpell.exe"));
             Extract("autocorrect.txt", Path.Combine(InstallDir, "autocorrect.txt"));
+            Extract("mongol-script.txt", Path.Combine(InstallDir, "mongol-script.txt")); // монгол бичгийн үгийн сан (Wiktionary CC BY-SA 4.0 + гараар)
             foreach (var f in new[] { "mn_MN.aff", "mn_MN.dic", "README_mn_MN.txt", "lppl.txt" })
                 ExtractGz("dict/" + f + ".gz", Path.Combine(InstallDir, @"dict\" + f));
         }

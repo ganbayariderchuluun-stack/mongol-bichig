@@ -24,6 +24,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'addin'))) {
   fs.copyFileSync(path.join(ROOT, 'addin', f), path.join(OUT, 'addin', f));
 }
 fs.copyFileSync(path.join(ROOT, 'conv.js'), path.join(OUT, 'addin', 'conv.js'));
+fs.copyFileSync(path.join(ROOT, 'conv-dict.js'), path.join(OUT, 'addin', 'conv-dict.js')); // Wiktionary CC BY-SA 4.0 + гараар нэмсэн
 fs.copyFileSync(path.join(ROOT, 'license', 'license.js'), path.join(OUT, 'addin', 'license.js'));
 // Зөв бичиг: хөдөлгүүр + mn_MN толь (LPPL 1.3 — өөрчлөхгүй, README/лицензийн хамт)
 fs.copyFileSync(path.join(ROOT, 'spell', 'hunspell.js'), path.join(OUT, 'addin', 'hunspell.js'));

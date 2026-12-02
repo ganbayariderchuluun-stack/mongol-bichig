@@ -1,6 +1,7 @@
 # Монгол бичиг хөрвүүлэгч — хөгжүүлэлтийн тэмдэглэл
 
-- `conv.js` — хөрвүүлэх логикийн эх. Өөрчилбөл: `index.html` доторх хуулбарыг шинэчилж, `build.ps1`-ээр бүгдийг дахин бүтээнэ (data.json → VBA → .dotm/.xlam → Add-in → суулгагч).
+- `conv.js` — хөрвүүлэх логикийн эх (`index.html`, Add-in хоёулаа `conv-dict.js` + `conv.js`-ийг ачаална). Өөрчилбөл `build.ps1`-ээр бүгдийг дахин бүтээнэ (үгийн сан → data.json → VBA → .dotm/.xlam → Add-in → суулгагч), дараа нь `tools\convparity.ps1` (Excel `=MONGOL()` = JS, 0 зөрүү).
+- Үгийн сан: үндэс = `dict/script-wiktionary.tsv` (Викитоль/kaikki.org, CC BY-SA 4.0 — эх сурвалжийг README, help.html-д заавал дурдана; `node tools/dict-wiktionary.js <kaikki.jsonl>`-ээр дахин үүсгэнэ) < `conv.js`-ийн DICT < `dict/script-manual.tsv` (гар засвар, хамгийн давуу; `_` = U+202F, `~` = U+180E). `node tools/dict-build.js` → `conv-dict.js` (commit хийнэ) ба `dist/dict/mongol-script.txt` (суулгагч `%LOCALAPPDATA%\Programs\MongolBichig\`-д гаргана, VBA эхлэхдээ уншина). Үйл үг: толины «-х» хэлбэрийн бичгээс эцсийн ᠬᠤ/ᠬᠦ-г хасаад VSUF-ийн 4 хувилбарын (эр/эм эгшиг × эгшиг/гийгүүлэгч) нэгийг залгана; эгшиг зохицлыг бичгийн үндэснээс авна.
 - Гаралт: Юникод U+1800–18AF, залгаврын өмнө U+202F, эцсийн a/e-ийн өмнө U+180E. JS ба VBA гаралт яг ижил байх ёстой (Excel COM-оор `=MONGOL()`-ыг node-ийн `convert`-тэй харьцуулж шалгасан).
 - `gen.py` → `dist/vba/*.bas` зөвхөн ASCII (монгол текстийг `MBU("hex")`-ээр). `%NAME%` загварын орлуулга бүрэн эсэхийг шалгадаг тул VBA сэтгэгдэлд `%...%` бүү бич.
 - `build/vbaproj.py` vbaProject.bin-ийг шууд бичдэг: Word-ийн `ThisDocument` VB_Base нь `0{00020906-...}` байх ёстой (`1Normal.ThisDocument` бол «Can't find project or library»). `_VBA_PROJECT` version 0xFFFF → Office эх кодыг дахин хөрвүүлнэ.

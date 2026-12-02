@@ -26,6 +26,8 @@ PUBHEX = pub_blob.hex().upper()
 dict_lines = '\n'.join('    AddW "%s", "%s"' % (hx(k), hx(v)) for k, v in d['DICT'].items())
 suf_s = ', '.join('"%s"' % hx(s) for s, k in d['SUF'])
 suf_k = ', '.join('"%s"' % k for s, k in d['SUF'])
+# Нэр/үйлийн нөхцлийн дүрэм (conv.js RULES, урт нь эхэнд): AddR кирилл, төрөл, "хойт+эгшиг|хойт+гийг.|урд+эгшиг|урд+гийг."
+rule_lines = '\n'.join('    AddR "%s", "%s", "%s"' % (hx(r[0]), r[1], hx('|'.join(r[2:6])) if r[1] == 'v' else '') for r in d['RULES'])
 
 contact = []
 if pv('priceYear'): contact.append('Жилийн лиценз: ' + pv('priceYear'))
@@ -60,7 +62,8 @@ Public Const MB_FONT As String = "%FONT%"
 Public Const MB_VERSION As String = "%VERSION%"
 
 Private D As Object
-Private SUF As Variant, SUFK As Variant, MVSSET As String
+Private MVSSET As String
+Private RC() As String, RK() As String, RV() As String, RN As Long
 Private LicChecked As Boolean, LicOK As Boolean, LicState As String, LicName As String, LicExp As String, LicLeft As Long
 
 Public Function MBU(ByVal hx As String) As String
@@ -91,17 +94,35 @@ Private Sub AddW(ByVal k As String, ByVal v As String)
     D(MBU(k)) = MBU(v)
 End Sub
 
+Private Sub AddR(ByVal c As String, ByVal k As String, ByVal v As String)
+    ReDim Preserve RC(RN): ReDim Preserve RK(RN): ReDim Preserve RV(RN)
+    RC(RN) = MBU(c): RK(RN) = k: RV(RN) = MBU(v)
+    RN = RN + 1
+End Sub
+
 Private Sub Init()
     If Not D Is Nothing Then Exit Sub
     Set D = CreateObject("Scripting.Dictionary")
 %DICT%
-    Dim a As Variant, i As Long
-    a = Array(%SUFS%)
-    For i = 0 To UBound(a): a(i) = MBU(a(i)): Next i
-    SUF = a
-    SUFK = Array(%SUFK%)
+    RN = 0
+%RULES%
     MVSSET = MBU("1828 182C 182D 182E 182F 1837 1836 1838 1834 1835")
+    LoadScriptDict
     LoadUser
+End Sub
+
+' Tom ugiin san (Wiktionary CC BY-SA + garaar nemsen): suulgasan khavtas\mongol-script.txt, mor bur "kirill<TAB>mongol"
+Private Sub LoadScriptDict()
+    On Error GoTo done
+    Dim f As String, t As String, ln As Variant, p As Long
+    f = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\mongol-script.txt"
+    If Len(Dir$(f)) = 0 Then Exit Sub
+    t = ReadUtf8(f)
+    For Each ln In Split(Replace(t, vbCr, ""), vbLf)
+        p = InStr(1, ln, vbTab, vbBinaryCompare)
+        If p > 1 Then D(Left$(ln, p - 1)) = Mid$(ln, p + 1)
+    Next ln
+done:
 End Sub
 
 ' Ugiin sang dakhin achaalakh (Documents\mongol_toli.txt-g zassany daraa)
@@ -217,6 +238,7 @@ Private Function Phon(ByVal w As String) As String
     Dim o As String, y As String, seenV As Boolean, afterC As Boolean, m As Long
     back = IsBack(w)
     w = Replace(w, ChrW(&H44A), "")
+    w = LongAG(w)
     For Each v In Array(&H430, &H44D, &H43E, &H4E9, &H443, &H4AF, &H438)
         w = Replace(w, ChrW(v) & ChrW(v), ChrW(v))
     Next v
@@ -277,10 +299,102 @@ Private Function Phon(ByVal w As String) As String
     Phon = o
 End Function
 
+' Giiguulegchiin dundakh urt aa/ee -> a-g-a / e-g-e (baatar, geed) - conv.js phonetic()-tei adil
+Private Function IsConsC(ByVal c As Long) As Boolean
+    Select Case c
+    Case &H431 To &H434, &H436, &H437, &H43A To &H43D, &H43F To &H442, &H444 To &H449
+        IsConsC = True
+    End Select
+End Function
+
+Private Function LongAG(ByVal w As String) As String
+    Dim i As Long, n As Long, o As String, c As Long
+    n = Len(w): i = 1
+    Do While i <= n
+        If i + 3 <= n Then
+            c = CC(w, i + 1)
+            If IsConsC(CC(w, i)) And (c = &H430 Or c = &H44D) And CC(w, i + 2) = c And IsConsC(CC(w, i + 3)) Then
+                o = o & Mid$(w, i, 1) & ChrW(c) & ChrW(&H433) & ChrW(c)
+                i = i + 3
+                GoTo nxt
+            End If
+        End If
+        o = o & Mid$(w, i, 1)
+        i = i + 1
+nxt:
+    Loop
+    LongAG = o
+End Function
+
+Private Function IsFvs(ByVal c As Long) As Boolean
+    IsFvs = (c >= &H180B And c <= &H180F) Or c = &H202F Or c = 32
+End Function
+
+' Mongol bichgiin suuliin useg (FVS, MVS, zaig algasna); 0 = khooson
+Private Function LastBare(ByVal s As String) As Long
+    Dim i As Long
+    For i = Len(s) To 1 Step -1
+        If Not IsFvs(CC(s, i)) Then LastBare = CC(s, i): Exit Function
+    Next i
+End Function
+
+' Egshig zokhitsol: mongol bichgees (a o u - khoit, e o u (urd)), zovkhon i bol kirillees
+Private Function SBack(ByVal s As String, ByVal cyr As String) As Boolean
+    Dim i As Long, c As Long
+    For i = 1 To Len(s)
+        c = CC(s, i)
+        If c = &H1820 Or c = &H1823 Or c = &H1824 Then SBack = True: Exit Function
+    Next i
+    For i = 1 To Len(s)
+        c = CC(s, i)
+        If c = &H1821 Or c = &H1825 Or c = &H1826 Then SBack = False: Exit Function
+    Next i
+    SBack = IsBack(cyr)
+End Function
+
+' "-kh" khelbereer togssog (q + u/ue, FVS-tei baij bolno): q-iin bairlal (1-ees), ugui bol 0
+Private Function HuEnd(ByVal v As String) As Long
+    Dim n As Long, c As Long
+    n = Len(v)
+    If n > 0 Then
+        c = CC(v, n)
+        If c >= &H180B And c <= &H180D Then n = n - 1
+    End If
+    If n < 2 Then Exit Function
+    c = CC(v, n)
+    If c <> &H1824 And c <> &H1826 Then Exit Function
+    n = n - 1
+    c = CC(v, n)
+    If c >= &H180B And c <= &H180D Then n = n - 1
+    If n < 1 Then Exit Function
+    If CC(v, n) = &H182C Then HuEnd = n
+End Function
+
+' Ner ugiin undes: yag ter, +zoolnii temdeg, +nokhtsliin ekhnii egshig, geegdsen egshig (kherg -> khereg)
+Private Function NounStems(ByVal st As String, ByVal s As String) As Collection
+    Dim c As New Collection, n As Long, v As Variant, f As Long
+    c.Add st
+    c.Add st & ChrW(&H44C)
+    f = CC(s, 1)
+    Select Case f
+    Case &H430, &H44D, &H43E, &H4E9, &H443, &H4AF, &H438
+        c.Add st & ChrW(f)
+    End Select
+    n = Len(st)
+    If n >= 3 Then
+        If IsConsC(CC(st, n)) And IsConsC(CC(st, n - 1)) Then
+            If IsBack(st) Then v = Array(&H430, &H43E, &H443, &H438) Else v = Array(&H44D, &H4E9, &H4AF, &H438)
+            For f = 0 To 3
+                c.Add Left$(st, n - 1) & ChrW(v(f)) & Right$(st, 1)
+            Next f
+        End If
+    End If
+    Set NounStems = c
+End Function
+
 Private Function Sfx(ByVal stem As String, ByVal kind As String, ByVal back As Boolean) As String
-    Dim s As String, L As Long, vow As Boolean, uu As String, aa As String
-    s = Replace(stem, ChrW(&H180E), "")
-    L = CC(s, Len(s))
+    Dim L As Long, vow As Boolean, uu As String, aa As String
+    L = LastBare(stem)
     vow = (L >= &H1820 And L <= &H1826)
     If back Then uu = ChrW(&H1824): aa = ChrW(&H1820) Else uu = ChrW(&H1826): aa = ChrW(&H1821)
     Select Case kind
@@ -311,21 +425,55 @@ Private Function Sfx(ByVal stem As String, ByVal kind As String, ByVal back As B
         Sfx = uu & ChrW(&H1833)
     Case "nar"
         Sfx = ChrW(&H1828) & aa & ChrW(&H1837)
+    Case "rfl"
+        If vow Then Sfx = ChrW(&H182A) & aa & ChrW(&H1828) Else Sfx = ChrW(&H1822) & ChrW(&H1836) & aa & ChrW(&H1828)
     End Select
 End Function
 
+' conv.js word()-tei yag adil: tol -> nokhtsol (urt n ekhend; ner: undes tolind, uil: "-kh" khelber tolind) -> duudlaga
 Private Function ConvWord(ByVal w As String) As String
-    Dim lw As String, i As Long, s As String, st As String
+    Dim lw As String, i As Long, s As String, st As String, sv As String, c As Variant, e As Variant
+    Dim v As String, k As Long, stem As String, b As Boolean, vw As Boolean, va() As String, r As String
     lw = LowerC(w)
     If D.Exists(lw) Then ConvWord = D(lw): Exit Function
-    For i = 0 To UBound(SUF)
-        s = SUF(i)
-        If Len(lw) > Len(s) + 1 Then
+    For i = 0 To RN - 1
+        s = RC(i)
+        If Len(lw) > Len(s) Then
             If Right$(lw, Len(s)) = s Then
                 st = Left$(lw, Len(lw) - Len(s))
-                If D.Exists(st) Then
-                    ConvWord = D(st) & ChrW(&H202F) & Sfx(D(st), SUFK(i), IsBack(st))
-                    Exit Function
+                If RK(i) <> "v" Then
+                    If Len(st) >= 2 Then
+                        For Each c In NounStems(st, s)
+                            If D.Exists(c) Then
+                                ConvWord = D(c) & ChrW(&H202F) & Sfx(D(c), RK(i), SBack(D(c), c))
+                                Exit Function
+                            End If
+                        Next c
+                    End If
+                Else
+                    sv = st
+                    If Len(st) > 0 Then
+                        If CC(st, Len(st)) = &H44C Then sv = Left$(st, Len(st) - 1)
+                    End If
+                    For Each e In Array(MBU("0445"), MBU("0430 0445"), MBU("044D 0445"), MBU("043E 0445"), MBU("04E9 0445"), MBU("0438 0445"))
+                        If D.Exists(sv & e) Then
+                            v = D(sv & e)
+                            k = HuEnd(v)
+                            If k > 0 Then
+                                stem = Left$(v, k - 1)
+                                b = SBack(stem, st)
+                                vw = (LastBare(stem) >= &H1820 And LastBare(stem) <= &H1826)
+                                va = Split(RV(i), "|")
+                                If b Then
+                                    If vw Then r = va(0) Else r = va(1)
+                                Else
+                                    If vw Then r = va(2) Else r = va(3)
+                                End If
+                                ConvWord = stem & Replace(r, "_", ChrW(&H202F))
+                                Exit Function
+                            End If
+                        End If
+                    Next e
                 End If
             End If
         End If
@@ -1442,7 +1590,7 @@ S = {
 }
 
 def fill(t):
-    t = (t.replace('%DICT%', dict_lines).replace('%SUFS%', suf_s).replace('%SUFK%', suf_k)
+    t = (t.replace('%DICT%', dict_lines).replace('%RULES%', rule_lines).replace('%SUFS%', suf_s).replace('%SUFK%', suf_k)
           .replace('%PUBHEX%', PUBHEX).replace('%TRIAL%', str(int(P.get('trialDays', 14))))
           .replace('%FONT%', P.get('font', 'Mongolian Baiti')).replace('%VERSION%', P['version'])
           .replace('%TITLE%', M(P.get('shortName', 'Монгол бичиг'))).replace('%CONTACT%', CONTACT))
