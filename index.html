@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кирилл → Монгол бичиг</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mongolian&family=Noto+Serif:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, scholarly, a scribe's desk
+   IDEA: a sutra scroll — horizontal Cyrillic draft beside a vertical script panel
+   PICTURE: the live vertical Mongolian output, large, on parchment-white paper
+   COLOUR and TYPE: deep indigo ground band, white paper, one gold accent; Noto Serif titles, Inter body
+   LAYOUT: title, then input | output side by side; stacks under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f6,#0f1220);--paper:light-dark(#ffffff,#181c2e);--ink:light-dark(#151826,#eceef6);--mute:light-dark(#5b6178,#9aa1bb);--band:light-dark(#1f2a5c,#141a3a);--gold:light-dark(#b5821b,#e2b553);--line:light-dark(#d7dae6,#2a3050)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:clamp(24px,4vw,48px) max(5vw,16px) clamp(60px,7vw,90px)}
+h1{font:700 clamp(30px,4.5vw,46px)/1.05 "Noto Serif",serif;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;max-width:62ch;color:#cfd4ee}
+header .mn{font-family:"Noto Sans Mongolian","Mongolian Baiti",sans-serif;writing-mode:vertical-lr;font-size:28px;float:right;margin-inline-start:16px;color:var(--gold);height:120px}
+main{padding:0 max(5vw,16px) 48px;margin-top:-44px;max-width:1240px;margin-inline:auto}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}header .mn{display:none}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 8px 30px rgb(0 0 0/.08)}
+.card h2{font:600 17px/1.3 Inter,sans-serif;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+textarea{width:100%;font:17px/1.5 Inter,sans-serif;padding:12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);resize:vertical}
+#src{min-height:220px}
+textarea:focus,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+button.pri{background:var(--band);color:#fff;border-color:var(--band)}
+button:hover{border-color:var(--gold)}
+#out{writing-mode:vertical-lr;font-family:"Noto Sans Mongolian","Mongolian Baiti","Menk Qagan Tig",sans-serif;font-size:var(--fs,30px);line-height:1.6;height:420px;overflow-x:auto;overflow-y:hidden;padding:12px;border-radius:10px;background:light-dark(#fbf8f1,#11152a);border:1px solid var(--line);white-space:pre-wrap;word-break:normal}
+#out .guess{color:var(--gold)}
+#out:empty::before{content:"Энд монгол бичиг гарна";font:15px Inter,sans-serif;color:var(--mute);writing-mode:horizontal-tb}
+.leg{font-size:14px;color:var(--mute);display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-inline-end:5px}
+label{font-size:14px;color:var(--mute);display:flex;gap:8px;align-items:center}
+input[type=range]{width:120px;accent-color:var(--gold)}
+#uni{font:15px/1.6 "Noto Sans Mongolian","Mongolian Baiti",sans-serif;min-height:80px;margin-top:10px}
+details{margin-top:20px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+#dict{min-height:120px;font-family:Inter,sans-serif}
+.note{font-size:14px;color:var(--mute);max-width:75ch}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--band);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style></head><body>
+<header><div class="mn">ᠮᠣᠩᠭᠣᠯ ᠪᠢᠴᠢᠭ</div>
+<h1>Кирилл бичгээс монгол бичигт хөрвүүлэгч</h1>
+<p>Зүүн талд кирилл үсгээр бичнэ үү — баруун талд монгол бичгээр (босоо) шууд гарна. Үгийн сангаас олдсон үг хар, дуудлагаар таамагласан үг шар өнгөтэй харагдана.</p></header>
+<main><div class="grid">
+<section class="card"><h2>Кирилл текст</h2>
+<textarea id="src" spellcheck="false">Сайн байна уу? Миний нэр Бат. Би Улаанбаатар хотод сургуульд сурдаг. Монгол хэл бичиг бол манай ард түмний эрдэнэ юм.</textarea>
+<div class="row"><button id="clear">Цэвэрлэх</button><button id="sample">Жишээ текст</button></div>
+<details><summary>Өөрийн үгийн сан нэмэх</summary>
+<p class="note">Мөр бүрт <b>кирилл = монгол</b> гэж бичнэ. Энэ нь таны хөтчид хадгалагдана, өөр төхөөрөмжид харагдахгүй.</p>
+<textarea id="dict" spellcheck="false" placeholder="ээж = ᠡᠵᠢ"></textarea></details>
+</section>
+<section class="card"><h2>Монгол бичиг <label>Хэмжээ <input type="range" id="fs" min="18" max="56" value="30"></label></h2>
+<div id="out" lang="mn-Mong" aria-live="polite"></div>
+<div class="leg"><span><i style="background:var(--ink)"></i>Үгийн сангаас</span><span><i style="background:var(--gold)"></i>Дуудлагаар таамагласан (шалгах хэрэгтэй)</span></div>
+<div class="row"><button class="pri" id="copy">Хуулах</button></div>
+<textarea id="uni" readonly aria-label="Юникод текст"></textarea>
+</section></div>
+<details class="card" style="margin-top:20px"><summary>Хэрхэн ажилладаг вэ?</summary>
+<p class="note">Монгол бичиг кирилл бичигтэй үсэг үсгээрээ таардаггүй (жишээ нь: «ус» → ᠤᠰᠤ, «хаан» → ᠬᠠᠭᠠᠨ, «улаан» → ᠤᠯᠠᠭᠠᠨ). Тиймээс программ эхлээд ~140 түгээмэл үгийн сангаас хайж, нөхцөл залгавар (-ын, -ийн, -ыг, -д, -аас, -тай, -аар, -ууд, -нар)-ыг тусад нь зайгаар (U+202F) залгана. Сангаас олдоогүй үгийг эгшиг зохицох ёс, урт эгшиг, «нг» → ᠩ, эцсийн эгшгийн тусгаарлагч (U+180E) зэрэг дүрмээр хөрвүүлнэ. Таамагласан үгийг шалгаж, зөв бичлэгийг «Өөрийн үгийн сан»-д нэмбэл дараагийн удаа зөв гарна.</p>
+<p class="note">Гаралт нь стандарт Юникод (U+1800–U+18AF) тул «Хуулах» товчоор хуулж Word, Facebook зэрэгт буулгаж болно. Тоо монгол цифрээр, цэг таслал монгол тэмдгээр солигдоно.</p></details>
+</main><div class="toast" id="toast">Хуулагдлаа</div>
+<script>
+{
+const MVS='᠎',NB=' ';
+const DICT={
+'монгол':'ᠮᠣᠩᠭᠣᠯ','сайн':'ᠰᠠᠶᠢᠨ','байна':'ᠪᠠᠶᠢᠨ᠎ᠠ','уу':'ᠤᠤ','үү':'ᠦᠦ','би':'ᠪᠢ','чи':'ᠴᠢ','бид':'ᠪᠢᠳᠡ','та':'ᠲᠠ','тэр':'ᠲᠡᠷᠡ','энэ':'ᠡᠨᠡ',
+'ус':'ᠤᠰᠤ','хүн':'ᠬᠦᠮᠦᠨ','улс':'ᠤᠯᠤᠰ','нэр':'ᠨᠡᠷ᠎ᠡ','хэл':'ᠬᠡᠯᠡ','бичиг':'ᠪᠢᠴᠢᠭ','үсэг':'ᠦᠰᠦᠭ','эх':'ᠡᠬᠡ','аав':'ᠠᠪᠤ','ээж':'ᠡᠵᠢ',
+'нар':'ᠨᠠᠷᠠ','сар':'ᠰᠠᠷ᠎ᠠ','өдөр':'ᠡᠳᠦᠷ','шөнө':'ᠰᠥᠨᠢ','гэр':'ᠭᠡᠷ','ном':'ᠨᠣᠮ','хот':'ᠬᠣᠲᠠ','улаанбаатар':'ᠤᠯᠠᠭᠠᠨᠪᠠᠭᠠᠲᠤᠷ','баатар':'ᠪᠠᠭᠠᠲᠤᠷ',
+'улаан':'ᠤᠯᠠᠭᠠᠨ','цагаан':'ᠴᠠᠭᠠᠨ','хар':'ᠬᠠᠷ᠎ᠠ','хөх':'ᠬᠥᠬᠡ','ногоон':'ᠨᠣᠭᠣᠭᠠᠨ','шар':'ᠰᠢᠷ᠎ᠠ','тэнгэр':'ᠲᠩᠷᠢ','газар':'ᠭᠠᠵᠠᠷ','морь':'ᠮᠣᠷᠢ',
+'нүүр':'ᠨᠢᠭᠤᠷ','эрдэм':'ᠡᠷᠳᠡᠮ','сургууль':'ᠰᠤᠷᠭᠠᠭᠤᠯᠢ','багш':'ᠪᠠᠭᠰᠢ','сурагч':'ᠰᠤᠷᠤᠭᠴᠢ','найз':'ᠨᠠᠶᠢᠵᠤ','хайр':'ᠬᠠᠶᠢᠷ᠎ᠠ','баярлалаа':'ᠪᠠᠶᠠᠷᠯᠠᠯ᠎ᠠ',
+'амар':'ᠠᠮᠤᠷ','мэнд':'ᠮᠡᠨᠳᠦ','ард':'ᠠᠷᠠᠳ','түмэн':'ᠲᠦᠮᠡᠨ','их':'ᠶᠡᠬᠡ','бага':'ᠪᠠᠭ᠎ᠠ','сайхан':'ᠰᠠᠶᠢᠬᠠᠨ','юм':'ᠶᠠᠭᠤᠮ','юу':'ᠶᠠᠭᠤ','биш':'ᠪᠢᠰᠢ',
+'бол':'ᠪᠣᠯ','ба':'ᠪᠠ','болон':'ᠪᠣᠯᠣᠨ','гэж':'ᠭᠡᠵᠦ','өгөх':'ᠥᠭᠬᠦ','хийх':'ᠬᠢᠬᠦ','явах':'ᠶᠠᠪᠤᠬᠤ','ирэх':'ᠢᠷᠡᠬᠦ','чингис':'ᠴᠢᠩᠭᠢᠰ','хаан':'ᠬᠠᠭᠠᠨ',
+'эрх':'ᠡᠷᠬᠡ','чөлөө':'ᠴᠢᠯᠦᠭᠡ','уул':'ᠠᠭᠤᠯᠠ','гол':'ᠭᠣᠣᠯ','нуур':'ᠨᠠᠭᠤᠷ','мод':'ᠮᠣᠳᠤ','цэцэг':'ᠴᠡᠴᠡᠭ','хүүхэд':'ᠬᠡᠭᠦᠬᠡᠳ','эрүүл':'ᠡᠷᠡᠭᠦᠯ','ажил':'ᠠᠵᠢᠯ',
+'төр':'ᠲᠥᠷᠥ','ертөнц':'ᠶᠡᠷᠲᠢᠨᠴᠦ','шинэ':'ᠰᠢᠨ᠎ᠡ','жил':'ᠵᠢᠯ','он':'ᠣᠨ','цаг':'ᠴᠠᠭ','үг':'ᠦᠭᠡ','оюун':'ᠣᠶᠤᠨ','зам':'ᠵᠠᠮ','аймаг':'ᠠᠶᠢᠮᠠᠭ','дэлхий':'ᠳᠡᠯᠡᠬᠡᠢ',
+'амьдрал':'ᠠᠮᠢᠳᠤᠷᠠᠯ','манай':'ᠮᠠᠨᠠᠢ','миний':'ᠮᠢᠨᠢ','чиний':'ᠴᠢᠨᠢ','бүх':'ᠪᠦᠬᠦ','олон':'ᠣᠯᠠᠨ','нэг':'ᠨᠢᠭᠡ','хоёр':'ᠬᠣᠶᠠᠷ','гурав':'ᠭᠤᠷᠪᠠ','дөрөв':'ᠳᠥᠷᠪᠡ',
+'тав':'ᠲᠠᠪᠤ','зургаа':'ᠵᠢᠷᠭᠤᠭ᠎ᠠ','долоо':'ᠳᠣᠯᠣᠭ᠎ᠠ','найм':'ᠨᠠᠢᠮᠠ','ес':'ᠶᠢᠰᠦ','арав':'ᠠᠷᠪᠠ','зуу':'ᠵᠠᠭᠤ','мянга':'ᠮᠢᠩᠭ᠎ᠠ','эрдэнэ':'ᠡᠷᠳᠡᠨᠢ','хүсэл':'ᠬᠦᠰᠡᠯ',
+'ой':'ᠣᠢ','сэтгэл':'ᠰᠡᠳᠬᠢᠯ','соёл':'ᠰᠣᠶᠣᠯ','түүх':'ᠲᠡᠦᠬᠡ','ухаан':'ᠤᠬᠠᠭᠠᠨ','мэдэх':'ᠮᠡᠳᠡᠬᠦ','үзэх':'ᠦᠵᠡᠬᠦ','сурах':'ᠰᠤᠷᠬᠤ','бичих':'ᠪᠢᠴᠢᠬᠦ','унших':'ᠤᠩᠰᠢᠬᠤ','орон':'ᠣᠷᠣᠨ','үндэсний':'ᠦᠨᠳᠦᠰᠦᠨ ᠦ','үндэс':'ᠦᠨᠳᠦᠰᠦ'
+};
+const SUF=[
+['ийн','gen'],['ын','gen'],['ний','gen'],['ий','gen'],['ыг','acc'],['ийг','acc'],['г','acc'],
+['аас','abl'],['ээс','abl'],['оос','abl'],['өөс','abl'],['гаас','abl'],['гээс','abl'],
+['тай','com'],['тэй','com'],['той','com'],['аар','ins'],['ээр','ins'],['оор','ins'],['өөр','ins'],['гаар','ins'],['гээр','ins'],
+['ууд','pl'],['үүд','pl'],['нар','nar'],['ад','dat'],['эд','dat'],['од','dat'],['өд','dat'],['д','dat'],['т','dat']
+].sort((a,b)=>b[0].length-a[0].length);
+const V='ᠠᠡᠢᠣᠤᠥᠦ';
+function isBack(c){return /[аоуыяёю]/.test(c)}
+function suffix(stemM,kind,back){
+  const s=stemM.replace(/᠎/g,''),L=s.slice(-1),vow=V.includes(L);
+  const u=back?'ᠤ':'ᠦ',a=back?'ᠠ':'ᠡ';
+  switch(kind){
+    case'gen':return vow?'ᠶᠢᠨ':L==='ᠨ'?u:u+'ᠨ';
+    case'acc':return vow?'ᠶᠢ':'ᠢ';
+    case'dat':return('ᠭᠪᠰᠳᠷᠲᠬ'.includes(L)?'ᠲ':'ᠳ')+u;
+    case'abl':return a+'ᠴ'+a;
+    case'com':return'ᠲ'+a+'ᠢ';
+    case'ins':return vow?'ᠪ'+a+'ᠷ':'ᠢᠶ'+a+'ᠷ';
+    case'pl':return u+'ᠳ';
+    case'nar':return'ᠨ'+a+'ᠷ';
+  }
+}
+const CONS={'б':'ᠪ','в':'ᠪ','г':'ᠭ','д':'ᠳ','ж':'ᠵ','з':'ᠵ','к':'ᠺ','л':'ᠯ','м':'ᠮ','н':'ᠨ','п':'ᠫ','р':'ᠷ','с':'ᠰ','т':'ᠲ','ф':'ᠹ','х':'ᠬ','ц':'ᠴ','ч':'ᠴ','ш':'ᠱ','щ':'ᠱ'};
+const VOW={'а':'ᠠ','э':'ᠡ','и':'ᠢ','о':'ᠣ','у':'ᠤ','ө':'ᠥ','ү':'ᠦ','ы':'ᠢ'};
+const CV='аэиоуөүыяеёю';
+function phonetic(w){
+  const back=isBack(w);
+  w=w.replace(/ъ/g,'').replace(/(аа|ээ|оо|өө|уу|үү|ии)/g,m=>m[0]).replace(/[иы]й/g,'и');
+  let out='',seenV=false;
+  for(let i=0;i<w.length;i++){
+    const c=w[i],p=w[i-1],n=w[i+1],afterC=i>0&&!CV.includes(p)&&p!=='й'&&p!=='ь';
+    const y=(i===0||!afterC)?'ᠶ':'ᠢᠶ';
+    if(c==='я'){out+=y+'ᠠ';seenV=true}
+    else if(c==='е'){out+=y+'ᠡ';seenV=true}
+    else if(c==='ё'){out+=y+'ᠣ';seenV=true}
+    else if(c==='ю'){out+=y+(back?'ᠤ':'ᠦ');seenV=true}
+    else if(c==='й'){
+      if(i===0||(n&&CV.includes(n)))out+='ᠶ';
+      else if(!n)out+='ᠢ';
+      else out+=('аэо'.includes(p)?'ᠶᠢ':'ᠢ');
+    }
+    else if(c==='ь')out+='ᠢ';
+    else if(VOW[c]){
+      let m=VOW[c];
+      if(seenV&&c==='о')m='ᠤ';
+      if(seenV&&c==='ө')m='ᠦ';
+      out+=m;seenV=true;
+    }
+    else if(c==='н'&&n==='г')out+='ᠩ';
+    else if(CONS[c])out+=CONS[c];
+    else out+=c;
+  }
+  if(out.length>1&&'ᠠᠡ'.includes(out.slice(-1))&&'ᠨᠬᠭᠮᠯᠷᠶᠸᠴᠵ'.includes(out.slice(-2,-1)))out=out.slice(0,-1)+MVS+out.slice(-1);
+  return out;
+}
+function word(w,user){
+  const lw=w.toLowerCase(),D=Object.assign({},DICT,user||{});
+  if(D[lw])return{t:D[lw],k:'dict'};
+  for(const[s,kind]of SUF){
+    if(lw.length>s.length+1&&lw.endsWith(s)){
+      const st=lw.slice(0,-s.length);
+      if(D[st])return{t:D[st]+NB+suffix(D[st],kind,isBack(st)),k:'dict'};
+    }
+  }
+  return{t:phonetic(lw),k:'guess'};
+}
+const PUNC={',':'᠂','.':'᠃','!':'︕','?':'︖',':':'᠄',';':'︔','«':'《','»':'》','"':'᠀'};
+function convert(text,user){
+  const parts=[];let re=/[А-Яа-яЁёӨөҮү]+|[0-9]|[\s\S]/g,m;
+  while(m=re.exec(text)){
+    const s=m[0];
+    if(/[А-Яа-яЁёӨөҮү]/.test(s[0]))parts.push(word(s,user));
+    else if(/[0-9]/.test(s))parts.push({t:String.fromCharCode(0x1810+ +s),k:'p'});
+    else parts.push({t:PUNC[s]||s,k:'p'});
+  }
+  return parts;
+}
+
+
+const $=id=>document.getElementById(id),src=$('src'),out=$('out'),uni=$('uni'),dict=$('dict');
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const SAMPLE='Монгол Улс бол Азийн төвд оршдог. Монголын түүх соёл их баян. Чингис хаан 1206 онд их Монгол улсыг байгуулсан. Сайхан нутагтаа сайн сайхан амьдарцгаая!';
+function userDict(){const d={};for(const l of dict.value.split('\n')){const m=l.split('=');if(m.length===2&&m[0].trim()&&m[1].trim())d[m[0].trim().toLowerCase()]=m[1].trim()}return d}
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function run(){const p=convert(src.value,userDict());out.innerHTML=p.map(x=>x.k==='guess'?'<span class="guess">'+esc(x.t)+'</span>':esc(x.t)).join('');uni.value=p.map(x=>x.t).join('');store.set('k2m-src',src.value)}
+src.addEventListener('input',run);
+dict.addEventListener('input',()=>{store.set('k2m-dict',dict.value);run()});
+$('fs').addEventListener('input',e=>out.style.setProperty('--fs',e.target.value+'px'));
+$('clear').addEventListener('click',()=>{src.value='';run();src.focus()});
+$('sample').addEventListener('click',()=>{src.value=SAMPLE;run()});
+const toast=$('toast');
+$('copy').addEventListener('click',async()=>{let ok=false;try{await navigator.clipboard.writeText(uni.value);ok=true}catch(e){uni.select();try{ok=document.execCommand('copy')}catch(e2){}}toast.textContent=ok?'Хуулагдлаа':'Доорх талбараас гараар хуулна уу';toast.classList.add('on');setTimeout(()=>toast.classList.remove('on'),1600)});
+const s=store.get('k2m-src'),d=store.get('k2m-dict');if(s)src.value=s;if(d)dict.value=d;
+run();
+}
+</script></body></html>
