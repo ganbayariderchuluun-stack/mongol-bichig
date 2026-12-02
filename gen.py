@@ -602,7 +602,7 @@ Private Function SpellExe() As String
     SpellExe = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\MongolSpell.exe"
 End Function
 
-Private Sub WriteUtf8(ByVal p As String, ByVal s As String)
+Public Sub WriteUtf8(ByVal p As String, ByVal s As String)
     Dim st As Object
     Set st = CreateObject("ADODB.Stream")
     st.Type = 2: st.Charset = "utf-8": st.Open
@@ -611,7 +611,7 @@ Private Sub WriteUtf8(ByVal p As String, ByVal s As String)
     st.Close
 End Sub
 
-Private Function ReadUtf8(ByVal p As String) As String
+Public Function ReadUtf8(ByVal p As String) As String
     Dim st As Object
     Set st = CreateObject("ADODB.Stream")
     st.Type = 2: st.Charset = "utf-8": st.Open
@@ -892,6 +892,19 @@ WORD = r'''Attribute VB_Name = "MongolBichigWord"
 Option Explicit
 
 Private Declare PtrSafe Function GetCurrentProcessId Lib "kernel32" () As Long
+Private Declare PtrSafe Function FindWindowW Lib "user32" (ByVal lpClassName As LongPtr, ByVal lpWindowName As LongPtr) As LongPtr
+Private Declare PtrSafe Function SendMessageTimeoutW Lib "user32" (ByVal hwnd As LongPtr, ByVal msg As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr, ByVal fuFlags As Long, ByVal uTimeout As Long, ByRef lpdwResult As LongPtr) As LongPtr
+
+Private Type MB_CDS
+    dwData As LongPtr
+    cbData As Long
+    lpData As LongPtr
+End Type
+
+' Baruun tovchny tsesiin sanal (MB_SugRefresh)
+Private SugKey As String, SugT As Single, SugW As String, SugBad As Boolean, SugN As Long
+Private SugList(0 To 9) As String
+Private SugRange As Range
 
 Public Sub MB_RibbonConvert(control As IRibbonControl)
     KirillToMongol
@@ -969,6 +982,136 @@ Public Sub MB_RibbonUnderline(control As IRibbonControl, pressed As Boolean)
     End If
 End Sub
 
+' ---------------- Baruun tovchny tses: kursoryn doorkh aldaatai ugiin sanal (Word-iin oorinkh shig)
+' Sanalyg ajiglagch (MongolSpell.exe /watch) WM_COPYDATA-aar shuud ugnu. Ajillaagui (doogur zurakh untarsan) bol\n' sanal kharuulakhgui - /suggest ni ~1 sek achaalakh tul baruun tovch udaashirna.
+Private Function MB_IsWordCh(ByVal c As String) As Boolean
+    Dim a As Long
+    If Len(c) <> 1 Then Exit Function
+    a = AscW(c)
+    MB_IsWordCh = (a >= &H400 And a <= &H4FF) Or a = 45
+End Function
+
+Private Function MB_CursorWord() As Range
+    Dim r As Range, c As Range, e As Long
+    On Error GoTo none
+    If Documents.Count = 0 Then Exit Function
+    Set r = Selection.Range.Duplicate
+    If r.End - r.Start > 60 Then Exit Function
+    Set c = r.Duplicate
+    e = r.StoryLength
+    If r.Start = r.End Then
+        Do While r.Start > 0
+            c.SetRange r.Start - 1, r.Start
+            If Not MB_IsWordCh(c.Text) Then Exit Do
+            r.MoveStart wdCharacter, -1
+        Loop
+        Do While r.End < e
+            c.SetRange r.End, r.End + 1
+            If Not MB_IsWordCh(c.Text) Then Exit Do
+            r.MoveEnd wdCharacter, 1
+        Loop
+    End If
+    Do While r.End > r.Start
+        If AscW(Right$(r.Text, 1)) <> 45 And MB_IsWordCh(Right$(r.Text, 1)) Then Exit Do
+        r.MoveEnd wdCharacter, -1
+    Loop
+    Do While r.End > r.Start
+        If AscW(Left$(r.Text, 1)) <> 45 And MB_IsWordCh(Left$(r.Text, 1)) Then Exit Do
+        r.MoveStart wdCharacter, 1
+    Loop
+    If r.End - r.Start < 2 Then Exit Function
+    Set MB_CursorWord = r
+none:
+End Function
+
+' cmd 1 = shalgaj sanal avakh, 2 = toliid nemekh. Butsaakh: "1"/"0" + sanal mor bureer
+Private Function MB_SugAsk(ByVal cmd As Long, ByVal w As String) As String
+    Dim h As LongPtr, cds As MB_CDS, res As LongPtr, f As String, ud As String, old As String
+    On Error Resume Next
+    f = Environ$("TEMP") & "\mb-sugg-" & GetCurrentProcessId() & ".txt"
+    If Len(Dir$(f)) > 0 Then Kill f
+    h = FindWindowW(0, StrPtr("MongolBichigSuggest_" & GetCurrentProcessId()))
+    If h <> 0 Then
+        cds.dwData = cmd: cds.cbData = LenB(w): cds.lpData = StrPtr(w)
+        SendMessageTimeoutW h, &H4A, 0, VarPtr(cds), 2, 3000, res
+    ElseIf cmd = 2 Then
+        ud = Environ$("APPDATA") & "\MongolBichig\userdict.txt"
+        If Len(Dir$(ud)) > 0 Then old = ReadUtf8(ud)
+        If Len(old) > 0 And Right$(old, 1) <> vbLf Then old = old & vbCrLf
+        WriteUtf8 ud, old & w & vbCrLf
+    End If
+    If Len(Dir$(f)) > 0 Then MB_SugAsk = ReadUtf8(f): Kill f
+End Function
+
+Private Sub MB_SugRefresh()
+    Dim r As Range, s As String, a() As String, i As Long, k As String
+    On Error GoTo none
+    Set r = MB_CursorWord()
+    If r Is Nothing Then GoTo none
+    k = r.StoryType & ":" & r.Start & ":" & r.End & ":" & r.Text
+    If k = SugKey And Abs(Timer - SugT) < 2 Then Exit Sub
+    SugKey = k: SugT = Timer: Set SugRange = r: SugW = r.Text
+    SugBad = False: SugN = 0
+    s = Replace(MB_SugAsk(1, SugW), vbCr, "")
+    If Len(s) = 0 Then Exit Sub
+    a = Split(s, vbLf)
+    SugBad = (a(0) = "0")
+    For i = 1 To UBound(a)
+        If Len(a(i)) > 0 And SugN < 10 Then SugList(SugN) = a(i): SugN = SugN + 1
+    Next i
+    Exit Sub
+none:
+    SugKey = "": SugBad = False: SugN = 0: Set SugRange = Nothing
+End Sub
+
+Public Sub MB_SugVisible(control As IRibbonControl, ByRef returnedVal)
+    Dim t As String
+    On Error Resume Next
+    returnedVal = False
+    If Not MB_CanUse() Then Exit Sub
+    MB_SugRefresh
+    If Not SugBad Then Exit Sub
+    t = control.Tag
+    Select Case t
+    Case "add": returnedVal = True
+    Case "more": returnedVal = (SugN > 3)
+    Case "none": returnedVal = (SugN = 0)
+    Case Else: returnedVal = (Val(t) >= 1 And Val(t) <= SugN)
+    End Select
+End Sub
+
+Public Sub MB_SugLabel(control As IRibbonControl, ByRef returnedVal)
+    Dim i As Long
+    i = Val(control.Tag)
+    If i >= 1 And i <= SugN Then returnedVal = SugList(i - 1) Else returnedVal = " "
+End Sub
+
+Public Sub MB_SugMore(control As IRibbonControl, ByRef returnedVal)
+    Dim s As String, i As Long
+    s = "<menu xmlns=""http://schemas.microsoft.com/office/2009/07/customui"">"
+    For i = 4 To SugN
+        s = s & "<button id=""mbSugM" & i & """ tag=""" & i & """ label=""" & SugList(i - 1) & """ onAction=""MB_SugPick""/>"
+    Next i
+    returnedVal = s & "</menu>"
+End Sub
+
+Public Sub MB_SugPick(control As IRibbonControl)
+    Dim i As Long
+    On Error Resume Next
+    i = Val(control.Tag)
+    If i < 1 Or i > SugN Or SugRange Is Nothing Then Exit Sub
+    If SugRange.Text <> SugW Then Exit Sub
+    SugRange.Text = SugList(i - 1)
+    SugKey = ""
+End Sub
+
+Public Sub MB_SugAdd(control As IRibbonControl)
+    On Error Resume Next
+    If Len(SugW) = 0 Then Exit Sub
+    MB_SugAsk 2, SugW
+    Application.StatusBar = %S_SUG_ADDED% & " " & SugW
+    SugKey = ""
+End Sub
 ' Kirill tekstiin zuv bichig: songoson (songoogui bol buh) barimt
 Public Sub MongolZuvBichig()
     Dim r As Range, fr As Range, bad() As String, good() As String, learn() As Boolean, n As Long, i As Long, ur As Object, k As Long
@@ -1236,6 +1379,7 @@ S = {
     'S_AC_LEARNED': 'автомат засварт нэмэв',
     'S_UL_ON': 'Бичих явцад алдаатай үгийн доогуур улаанаар зурна.',
     'S_UL_OFF': 'Доогуур зурахыг унтраалаа.',
+    'S_SUG_ADDED': 'Толинд нэмлээ:',
     'S_NOUNDO':'Excel-д макроны өөрчлөлтийг Ctrl+Z-ээр буцаах боломжгүй. Шаардлагатай бол файлаа хадгалаад үргэлжлүүлнэ үү.',
 }
 
@@ -1263,7 +1407,18 @@ BTN_SPELL = '          <button id="mbSpell" label="Зөв бичиг" size="larg
 
 BTN_UNDERLINE = '          <toggleButton id="mbUnderline" label="Доогуур зурах" size="normal" imageMso="Underline" getPressed="MB_UnderlinePressed" onAction="MB_RibbonUnderline" screentip="Бичих явцад алдааг доогуур зурах" supertip="Кирилл текстийн алдаатай үгийн доогуур улаан долгион зурна (Word-ын зөв бичгийн шалгагч шиг). Баримтад юу ч нэмэгдэхгүй — хэвлэх, хадгалахад харагдахгүй."/>'
 
-def ribbon(tab, buttons, spell=BTN_SPELL, onload=''):
+def ctx_menus():
+    out = []
+    for k, mso in enumerate(('ContextMenuText', 'ContextMenuTextTable', 'ContextMenuList', 'ContextMenuHeading')):
+        s = f'S{k}'
+        items = [f'      <button id="mbSug{i}{s}" tag="{i}" getLabel="MB_SugLabel" getVisible="MB_SugVisible" onAction="MB_SugPick" insertBeforeMso="Cut"/>' for i in (1, 2, 3)]
+        items.append(f'      <dynamicMenu id="mbSugMore{s}" tag="more" label="Бусад санал" getVisible="MB_SugVisible" getContent="MB_SugMore" insertBeforeMso="Cut"/>')
+        items.append(f'      <button id="mbSugNone{s}" tag="none" label="(Санал олдсонгүй)" enabled="false" getVisible="MB_SugVisible" insertBeforeMso="Cut"/>')
+        items.append(f'      <button id="mbSugAdd{s}" tag="add" label="Толинд нэмэх" getVisible="MB_SugVisible" onAction="MB_SugAdd" insertBeforeMso="Cut"/>')
+        out.append(f'    <contextMenu idMso="{mso}">\n' + '\n'.join(items) + '\n    </contextMenu>')
+    return '  <contextMenus>\n' + '\n'.join(out) + '\n  </contextMenus>\n'
+
+def ribbon(tab, buttons, spell=BTN_SPELL, onload='', ctx=''):
     b = '\n'.join(buttons)
     return f'''<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui"{onload}>
   <ribbon>
@@ -1278,7 +1433,7 @@ def ribbon(tab, buttons, spell=BTN_SPELL, onload=''):
       </tab>
     </tabs>
   </ribbon>
-</customUI>
+{ctx}</customUI>
 '''
 
 BTN_CONV = '          <button id="mbConvert" label="Хөрвүүлэх" size="large" image="mbicon" onAction="MB_RibbonConvert" screentip="Монгол бичигт хөрвүүлэх" supertip="%s"/>'
@@ -1286,7 +1441,7 @@ BTN_ALL = '          <button id="mbConvertAll" label="Бүх баримт" size=
 BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="normal" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах. Түлхүүрээ хуулаад (Ctrl+C) дарахад идэвхжинэ."/>'
 
 open(os.path.join(OUT, 'customUI-word.xml'), 'w', encoding='utf-8').write(
-    ribbon('TabHome', [BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_ALL, BTN_LIC], BTN_SPELL + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"'))
+    ribbon('TabHome', [BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_ALL, BTN_LIC], BTN_SPELL + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"', ctx_menus()))
 open(os.path.join(OUT, 'customUI-excel.xml'), 'w', encoding='utf-8').write(
     ribbon('TabHome', [BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)', BTN_LIC]))
 

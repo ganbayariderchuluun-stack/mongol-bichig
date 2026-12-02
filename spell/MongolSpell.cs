@@ -6,6 +6,10 @@
 //   MongolSpell.exe /watch <WINWORD pid>   — Word-ын харагдаж буй хуудсыг тогтмол шалгаж, алдаатай үгийн доор
 //                                            улаан долгион зурна (баримтад хүрэхгүй, тунгалаг давхарга цонх).
 //                                            Word хаагдах эсвэл %APPDATA%\MongolBichig\underline-off.txt үүсэхэд гарна.
+//                                            Нуугдмал "MongolBichigSuggest_<pid>" цонх WM_COPYDATA хүлээн авна:
+//                                            dwData 1 = үгийг шалгаж %TEMP%\mb-sugg-<pid>.txt-д "1"/"0"+санал бичнэ,
+//                                            2 = үгийг хэрэглэгчийн толинд нэмнэ (Word-ын баруун товчны цэс).
+//   MongolSpell.exe /suggest <үг> <out>    — нэг үгийн санал (гараар/тест; ~1 сек толь ачаална): out-д дээрхтэй ижил
 // Хөдөлгүүр нь spell/hunspell.js-тэй яг ижил алгоритм (tools/spelltest.js, tools/spellparity.js).
 // Толь: mn_MN (LPPL 1.3) — exe-ийн дэргэдэх dict\ хавтаст өөрчлөгдөөгүйгээр.
 using System;
@@ -423,6 +427,11 @@ static class Program
             }
             if (args.Length >= 2 && args[0] == "/watch")
                 return Underline.Run(int.Parse(args[1]));
+            if (args.Length >= 3 && args[0] == "/suggest")
+            {
+                Underline.WriteSuggest(Load(), args[1], args[2]);
+                return 0;
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length < 2)
@@ -478,6 +487,7 @@ static class Underline
     static dynamic winCached;
     static string lastKey;
     static float pxPerPt;
+    static Ipc ipcWin;
     public static string LogPath, PngPath;   // тест: зурсан үгс (MB_UNDERLINE_LOG), Word + зураасны зураг (MB_UNDERLINE_PNG); фокусгүй ч шинэчилнэ
 
     public static int Run(int pid)
@@ -493,6 +503,7 @@ static class Underline
             sp = Program.Load();
             userDictTime = File.Exists(Program.UserDictPath) ? File.GetLastWriteTimeUtc(Program.UserDictPath) : DateTime.MinValue;
             ov = new Overlay();
+            ipcWin = new Ipc(pid);
             var tm = new System.Windows.Forms.Timer { Interval = 400 };
             tm.Tick += delegate { Tick(); };
             tm.Start();
@@ -635,6 +646,50 @@ static class Underline
             }
         }
         catch { }
+    }
+
+    // "1"/"0" (зөв эсэх), дараа нь санал мөр бүрт
+    public static void WriteSuggest(Speller s, string w, string outPath)
+    {
+        bool ok = s.Check(w);
+        var sb = new StringBuilder(ok ? "1\n" : "0\n");
+        if (!ok) foreach (var x in s.Suggest(w)) sb.Append(x).Append('\n');
+        File.WriteAllText(outPath, sb.ToString(), new UTF8Encoding(false));
+    }
+
+    // Word (VBA) → WM_COPYDATA → санал. Хариуг файлд бичээд буцна (SendMessage синхрон тул VBA шууд уншина).
+    class Ipc : NativeWindow
+    {
+        readonly int pid;
+        public Ipc(int pid)
+        {
+            this.pid = pid;
+            CreateHandle(new CreateParams { Caption = "MongolBichigSuggest_" + pid });
+        }
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct COPYDATASTRUCT { public IntPtr dwData; public int cbData; public IntPtr lpData; }
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x004A)
+            {
+                try
+                {
+                    var cds = (COPYDATASTRUCT)System.Runtime.InteropServices.Marshal.PtrToStructure(m.LParam, typeof(COPYDATASTRUCT));
+                    string w = System.Runtime.InteropServices.Marshal.PtrToStringUni(cds.lpData, cds.cbData / 2).Trim();
+                    long cmd = cds.dwData.ToInt64();
+                    if (cmd == 1 && w.Length > 0) WriteSuggest(sp, w, Path.Combine(Path.GetTempPath(), "mb-sugg-" + pid + ".txt"));
+                    else if (cmd == 2 && w.Length > 0)
+                    {
+                        Program.SaveUserWord(w); sp.AddWord(w); cache.Clear(); lastKey = null;
+                        userDictTime = File.GetLastWriteTimeUtc(Program.UserDictPath);
+                    }
+                    m.Result = new IntPtr(1);
+                }
+                catch { m.Result = IntPtr.Zero; }
+                return;
+            }
+            base.WndProc(ref m);
+        }
     }
 
     class Overlay : Form
