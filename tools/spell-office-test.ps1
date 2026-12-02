@@ -94,6 +94,7 @@ try {
     $learnW = Get-Learned $acw $oldW; $inW = @{}
     $m = [Type]::Missing; $t = $w.Documents.Add($m, $m, $m, $false); $t.Range().Text = ' '; $t.Range().LanguageID = 1104; $t.Range().Select()
     foreach ($e in $learnW) { $q = $e.Split("`t"); try { $it = $w.AutoCorrect.Entries.Item($q[0]); $inW[$e] = ($it.Value -ceq $q[1]); $it.Delete() } catch { $inW[$e] = $false } }
+    if ($learnW.Count) { [void]$w.Dialogs.Item(378).Execute() }   # khasaltyg MSO1104.acl-d shuud khadgalna
     $t.Close([ref]0)
   } finally { $w.Quit([ref]0); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($w) }
   Test-Learned 'Word' $learnW $inW

@@ -727,7 +727,12 @@ Private Function ACWordBegin(prev As Object) As Object
 End Function
 
 Private Sub ACWordEnd(ByVal t As Object, ByVal prev As Object)
+    Dim app As Object
     On Error Resume Next
+    Set app = Application
+    ' Word mongol jagsaaltyg zovkhon khaakhad khadgaldag, ter uyed angli tekst bichsen bol oorchlolt alga bolno.
+    ' AutoCorrect tsonkhyg (wdDialogToolsAutoCorrect = 378) kharagdakhgui Execute khiikhed MSO1104.acl shuud bichigdene.
+    app.Dialogs(378).Execute
     If Not t Is Nothing Then t.Close False
     If Not prev Is Nothing Then prev.Activate
     Application.ScreenUpdating = True
