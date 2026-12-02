@@ -982,6 +982,61 @@ Public Sub MB_RibbonUnderline(control As IRibbonControl, pressed As Boolean)
     End If
 End Sub
 
+' ---------------- Bosoo khuudas: mongol bichgiin bagana ZUUNEES baruun tiish.
+' Word-iin "Vertical" (tbRl = 1) ni Khyatad/Yapon shig baruunaas ekhelne; 5 = tbLrV (zuunees baruun).
+
+Private Function MB_OrientGet(ByVal r As Range) As Long
+    MB_OrientGet = -1
+    On Error Resume Next
+    If r.Information(wdWithInTable) Then MB_OrientGet = r.Cells(1).Range.Orientation Else MB_OrientGet = r.Orientation
+End Function
+
+' onlyRl = True: zuvkhun baruunaas ekheldeg bosoo (1, 3) bairshliig zasna; khevteeg khondokhgui
+Private Sub MB_OrientOne(ByVal x As Range, ByVal v As Long, ByVal onlyRl As Boolean)
+    Dim o As Long
+    On Error Resume Next
+    o = x.Orientation
+    If (Not onlyRl) Or o = 1 Or o = 3 Then
+        If o <> v Then x.Orientation = v
+    End If
+End Sub
+
+Private Sub MB_OrientSet(ByVal r As Range, ByVal v As Long, ByVal onlyRl As Boolean)
+    Dim c As Cell, s As Section, t As Table
+    On Error Resume Next
+    If r.Information(wdWithInTable) Then
+        For Each c In r.Cells
+            MB_OrientOne c.Range, v, onlyRl
+        Next c
+    ElseIf r.StoryType = wdMainTextStory Then
+        For Each s In r.Sections
+            MB_OrientOne s.Range, v, onlyRl
+        Next s
+        For Each t In r.Tables
+            For Each c In t.Range.Cells
+                MB_OrientOne c.Range, v, True
+            Next c
+        Next t
+    Else
+        MB_OrientOne r, v, onlyRl
+    End If
+End Sub
+
+' Tuuz: "Bosoo khuudas" - songoltyn khesgiig (khusnegtiin nud / tekst khairtsag) bosoo <-> khevtee
+Public Sub MB_RibbonVertical(control As IRibbonControl)
+    Dim r As Range, ur As Object, v As Long
+    If Documents.Count = 0 Then Exit Sub
+    Set r = Selection.Range
+    If MB_OrientGet(r) = 5 Then v = 0 Else v = 5
+    On Error Resume Next
+    Set ur = Application.UndoRecord
+    ur.StartCustomRecord MB_Title()
+    On Error GoTo 0
+    MB_OrientSet r, v, False
+    If Not ur Is Nothing Then ur.EndCustomRecord
+    If v = 5 Then Application.StatusBar = %S_VERT_ON% Else Application.StatusBar = %S_VERT_OFF%
+End Sub
+
 ' ---------------- Baruun tovchny tses: kursoryn doorkh aldaatai ugiin sanal (Word-iin oorinkh shig)
 ' Sanalyg ajiglagch (MongolSpell.exe /watch) WM_COPYDATA-aar shuud ugnu. Ajillaagui (doogur zurakh untarsan) bol\n' sanal kharuulakhgui - /suggest ni ~1 sek achaalakh tul baruun tovch udaashirna.
 Private Function MB_IsWordCh(ByVal c As String) As Boolean
@@ -1192,6 +1247,7 @@ Private Sub ConvertRange(ByVal r As Range)
             End If
         End If
     Next para
+    If n > 0 Then MB_OrientSet r, 5, True
     Application.ScreenUpdating = True
     If Not ur Is Nothing Then ur.EndCustomRecord
     If n = 0 Then
@@ -1380,6 +1436,8 @@ S = {
     'S_UL_ON': 'Бичих явцад алдаатай үгийн доогуур улаанаар зурна.',
     'S_UL_OFF': 'Доогуур зурахыг унтраалаа.',
     'S_SUG_ADDED': 'Толинд нэмлээ:',
+    'S_VERT_ON': 'Босоо хуудас: мөр зүүнээс баруун тийш (монгол бичгийн журмаар).',
+    'S_VERT_OFF': 'Хэвтээ хуудас болголоо.',
     'S_NOUNDO':'Excel-д макроны өөрчлөлтийг Ctrl+Z-ээр буцаах боломжгүй. Шаардлагатай бол файлаа хадгалаад үргэлжлүүлнэ үү.',
 }
 
@@ -1438,10 +1496,11 @@ def ribbon(tab, buttons, spell=BTN_SPELL, onload='', ctx=''):
 
 BTN_CONV = '          <button id="mbConvert" label="Хөрвүүлэх" size="large" image="mbicon" onAction="MB_RibbonConvert" screentip="Монгол бичигт хөрвүүлэх" supertip="%s"/>'
 BTN_ALL = '          <button id="mbConvertAll" label="Бүх баримт" size="normal" imageMso="SelectAll" onAction="MB_RibbonConvertAll" screentip="Бүх баримтыг хөрвүүлэх" supertip="Баримтын бүх кирилл текстийг монгол бичигт хөрвүүлнэ."/>'
+BTN_VERT = '          <button id="mbVertical" label="Босоо хуудас" size="normal" image="mbvert" onAction="MB_RibbonVertical" screentip="Босоо хуудас (зүүнээс баруун тийш)" supertip="Сонгосон хэсгийг (хүснэгтийн нүд, бичвэрийн хайрцаг) монгол бичгийн журмаар босоо болгоно: эхний мөр ЗҮҮН талд. Дахин дарахад хэвтээ болно. Word-ын «Босоо» чиглэл мөрийг баруунаас эхлүүлдэг тул үүнийг ашиглана уу."/>'
 BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="normal" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах. Түлхүүрээ хуулаад (Ctrl+C) дарахад идэвхжинэ."/>'
 
 open(os.path.join(OUT, 'customUI-word.xml'), 'w', encoding='utf-8').write(
-    ribbon('TabHome', [BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_ALL, BTN_LIC], BTN_SPELL + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"', ctx_menus()))
+    ribbon('TabHome', [BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_ALL, BTN_VERT, BTN_LIC], BTN_SPELL + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"', ctx_menus()))
 open(os.path.join(OUT, 'customUI-excel.xml'), 'w', encoding='utf-8').write(
     ribbon('TabHome', [BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)', BTN_LIC]))
 

@@ -330,7 +330,8 @@ def package(path, main_dir, main_part, main_ct, main_xml, extra_parts, extra_ct,
             z.writestr(name, data)
         z.writestr('customUI/customUI14.xml', ui_xml)
         z.writestr('customUI/images/mbicon.png', icon)
-        z.writestr('customUI/_rels/customUI14.xml.rels', rels([('mbicon', R_IMG, 'images/mbicon.png')]))
+        z.writestr('customUI/images/mbvert.png', open(os.path.join(ROOT, 'assets', 'icon-vertical.png'), 'rb').read())
+        z.writestr('customUI/_rels/customUI14.xml.rels', rels([('mbicon', R_IMG, 'images/mbicon.png'), ('mbvert', R_IMG, 'images/mbvert.png')]))
 
 def build_word(dst, title, icon):
     W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
