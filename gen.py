@@ -620,9 +620,10 @@ Private Function ReadUtf8(ByVal p As String) As String
     st.Close
 End Function
 
-' Butsaakh: zasvaryn too (0 = zasvargui), -1 = bolison / aldaa
-Public Function MB_Spell(ByVal txt As String, bad() As String, good() As String) As Long
-    Dim exe As String, fin As String, fout As String, rc As Long, s As String, ln() As String, i As Long, n As Long, p As Long
+' Butsaakh: zasvaryn too (0 = zasvargui), -1 = bolison / aldaa.
+' Mor: "buruu<TAB>zuv[<TAB>1]" - 1 = avtomat zasvart nemekh (learn)
+Public Function MB_Spell(ByVal txt As String, bad() As String, good() As String, learn() As Boolean) As Long
+    Dim exe As String, fin As String, fout As String, rc As Long, s As String, ln() As String, i As Long, n As Long, f() As String
     MB_Spell = -1
     exe = SpellExe()
     If Len(Dir$(exe)) = 0 Then MB_Msg %S_NOSPELL%, vbExclamation, MB_Title(): Exit Function
@@ -643,11 +644,15 @@ Public Function MB_Spell(ByVal txt As String, bad() As String, good() As String)
     MB_Spell = 0
     ln = Split(Replace(s, vbCr, ""), vbLf)
     If UBound(ln) < 0 Then Exit Function
-    ReDim bad(0 To UBound(ln)): ReDim good(0 To UBound(ln))
+    ReDim bad(0 To UBound(ln)): ReDim good(0 To UBound(ln)): ReDim learn(0 To UBound(ln))
     For i = 0 To UBound(ln)
-        p = InStr(ln(i), vbTab)
-        If p > 1 Then
-            bad(n) = Left$(ln(i), p - 1): good(n) = Mid$(ln(i), p + 1): n = n + 1
+        f = Split(ln(i), vbTab)
+        If UBound(f) >= 1 Then
+            If Len(f(0)) > 0 And Len(f(1)) > 0 Then
+                bad(n) = f(0): good(n) = f(1)
+                If UBound(f) >= 2 Then learn(n) = (f(2) = "1")
+                n = n + 1
+            End If
         End If
     Next i
     MB_Spell = n
@@ -656,6 +661,225 @@ fail:
     MB_Msg Err.Description, vbExclamation, MB_Title()
     MB_Spell = -1
 End Function
+
+' ---------------------------------------------------------------- Avtomat zasvar (Office AutoCorrect)
+' Bichikh yavtsad (zai, tseg darakhad) Word/Excel ooroo zasna. Office AutoCorrect jagsaalt khelnees khamaarna:
+' Word ni bichij bui tekstiin khelnii (mn-MN = 1104) jagsaaltyg, Excel ni zasvaryn khelnii jagsaaltyg ashiglana,
+' tiimees Word-d tur barimtaar mongol jagsaaltyg idevkhjuulj nemne; Excel-d ReplacementList-iig neg dor solino (khurdan).
+' Bidnii nemsen khosuudyg APPDATA\MongolBichig\autocorrect-word.txt / -excel.txt-d temdeglej, "Ugui" tovchoor khasna.
+Private Function IsWordApp() As Boolean
+    IsWordApp = (InStr(1, Application.Name, "Word", vbTextCompare) > 0)
+End Function
+
+Private Function ACLogPath() As String
+    ACLogPath = Environ$("APPDATA") & "\MongolBichig\autocorrect-" & IIf(IsWordApp(), "word", "excel") & ".txt"
+End Function
+
+Private Function ACListPath() As String
+    ACListPath = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\autocorrect.txt"
+End Function
+
+Private Function ReadLines(ByVal p As String) As String()
+    Dim s As String
+    If Len(Dir$(p)) > 0 Then s = ReadUtf8(p)
+    ReadLines = Split(Replace(s, vbCr, ""), vbLf)
+End Function
+
+' "muu<TAB>zuv" moruudyg Dictionary bolgono (tom jijig useg yalgana)
+Private Function PairDict(ln() As String) As Object
+    Dim d As Object, i As Long, p As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = 0 To UBound(ln)
+        p = InStr(ln(i), vbTab)
+        If p > 1 Then d(Left$(ln(i), p - 1)) = Mid$(ln(i), p + 1)
+    Next i
+    Set PairDict = d
+End Function
+
+Private Sub ACLogWrite(ByVal d As Object)
+    Dim k As Variant, s As String, dirp As String
+    On Error Resume Next
+    dirp = Environ$("APPDATA") & "\MongolBichig"
+    If Len(Dir$(dirp, vbDirectory)) = 0 Then MkDir dirp
+    If d.Count = 0 Then
+        If Len(Dir$(ACLogPath())) > 0 Then Kill ACLogPath()
+        Exit Sub
+    End If
+    For Each k In d.Keys
+        s = s & k & vbTab & d(k) & vbCrLf
+    Next k
+    WriteUtf8 ACLogPath(), s
+End Sub
+
+' Word: tur (kharagdakhgui) barimtand mongol khelt khesgiig songoj AutoCorrect.Entries-iig mongol jagsaalt bolgono
+Private Function ACWordBegin(prev As Object) As Object
+    Dim t As Object, app As Object
+    On Error Resume Next
+    Set app = Application
+    Set prev = Nothing
+    If app.Documents.Count > 0 Then Set prev = app.ActiveDocument
+    app.ScreenUpdating = False
+    Set t = app.Documents.Add(Visible:=False)
+    t.Range.Text = " "
+    t.Range.LanguageID = 1104
+    t.Range.Select
+    Set ACWordBegin = t
+End Function
+
+Private Sub ACWordEnd(ByVal t As Object, ByVal prev As Object)
+    On Error Resume Next
+    If Not t Is Nothing Then t.Close False
+    If Not prev Is Nothing Then prev.Activate
+    Application.ScreenUpdating = True
+End Sub
+
+' Khosuudyg nemne (bga ugiig davkhar nemekhgui; force = utga ondoo bol solino). Butsaakh: shineer nemsen khosuud
+Private Function ACAddMany(ByVal ad As Object, ByVal force As Boolean) As Object
+    Dim ac As Object, e As Object, t As Object, prev As Object, k As Variant, done As Object
+    Dim cur As Variant, ex As Object, i As Long, n As Long, arr() As Variant
+    Set done = CreateObject("Scripting.Dictionary")
+    Set ACAddMany = done
+    If ad.Count = 0 Then Exit Function
+    Set ac = Application.AutoCorrect
+    If IsWordApp() Then
+        Set t = ACWordBegin(prev)
+        On Error Resume Next
+        For Each k In ad.Keys
+            Set e = Nothing
+            Set e = ac.Entries(k)
+            Err.Clear
+            If e Is Nothing Then
+                ac.Entries.Add k, ad(k)
+                If Err.Number = 0 Then done(k) = ad(k)
+            ElseIf force And e.Value <> ad(k) Then
+                e.Value = ad(k)
+                If Err.Number = 0 Then done(k) = ad(k)
+            End If
+            Err.Clear
+        Next k
+        On Error GoTo 0
+        ACWordEnd t, prev
+    Else
+        cur = ac.ReplacementList
+        Set ex = CreateObject("Scripting.Dictionary")
+        For i = LBound(cur, 1) To UBound(cur, 1)
+            ex(CStr(cur(i, 1))) = CStr(cur(i, 2))
+        Next i
+        For Each k In ad.Keys
+            If Not ex.Exists(k) Then
+                ex(k) = ad(k): done(k) = ad(k)
+            ElseIf force And ex(k) <> ad(k) Then
+                ex(k) = ad(k): done(k) = ad(k)
+            End If
+        Next k
+        If done.Count = 0 Then Exit Function
+        ReDim arr(1 To ex.Count, 1 To 2)
+        For Each k In ex.Keys
+            n = n + 1: arr(n, 1) = k: arr(n, 2) = ex(k)
+        Next k
+        ac.ReplacementList = arr
+    End If
+End Function
+
+' Bidnii nemsen khosuudyg (utga n ooerchlogdoogui bol) khasna. Butsaakh: khassan too
+Private Function ACRemoveMany(ByVal dl As Object) As Long
+    Dim ac As Object, e As Object, t As Object, prev As Object, k As Variant
+    Dim cur As Variant, i As Long, n As Long, m As Long, arr() As Variant, a As String
+    If dl.Count = 0 Then Exit Function
+    Set ac = Application.AutoCorrect
+    If IsWordApp() Then
+        Set t = ACWordBegin(prev)
+        On Error Resume Next
+        For Each k In dl.Keys
+            Set e = Nothing
+            Set e = ac.Entries(k)
+            Err.Clear
+            If Not e Is Nothing Then
+                If e.Value = dl(k) Then e.Delete: If Err.Number = 0 Then m = m + 1
+            End If
+            Err.Clear
+        Next k
+        On Error GoTo 0
+        ACWordEnd t, prev
+    Else
+        cur = ac.ReplacementList
+        ReDim arr(1 To UBound(cur, 1) - LBound(cur, 1) + 1, 1 To 2)
+        For i = LBound(cur, 1) To UBound(cur, 1)
+            a = CStr(cur(i, 1))
+            If dl.Exists(a) Then
+                If dl(a) = CStr(cur(i, 2)) Then m = m + 1: GoTo nexti
+            End If
+            n = n + 1: arr(n, 1) = cur(i, 1): arr(n, 2) = cur(i, 2)
+nexti:
+        Next i
+        If m = 0 Then Exit Function
+        cur = arr: ReDim arr(1 To n, 1 To 2)
+        For i = 1 To n
+            arr(i, 1) = cur(i, 1): arr(i, 2) = cur(i, 2)
+        Next i
+        ac.ReplacementList = arr
+    End If
+    ACRemoveMany = m
+End Function
+
+' Zuv bichgiin tsonkhond "avtomat zasvart nemekh" songoson khosuudyg nemne. Butsaakh: nemsen too
+Public Function MB_Learn(bad() As String, good() As String, learn() As Boolean, ByVal n As Long) As Long
+    Dim i As Long, ad As Object, done As Object, lg As Object, k As Variant
+    On Error GoTo fail
+    Set ad = CreateObject("Scripting.Dictionary")
+    For i = 0 To n - 1
+        If learn(i) Then ad(bad(i)) = good(i)
+    Next i
+    If ad.Count = 0 Then Exit Function
+    Set done = ACAddMany(ad, True)
+    If done.Count > 0 Then
+        Set lg = PairDict(ReadLines(ACLogPath()))
+        For Each k In done.Keys
+            lg(k) = done(k)
+        Next k
+        ACLogWrite lg
+    End If
+    MB_Learn = done.Count
+    Exit Function
+fail:
+    MB_Learn = 0
+End Function
+
+' "Avtomat zasvar" tovch: Tiim = tugeemel aldaany jagsaalt nemekh, Ugui = bidnii nemsen bugdiig khasakh
+Public Sub MB_AutoCorrectDialog()
+    Dim lst As Object, lg As Object, done As Object, k As Variant, r As Long, s As String, m As Long
+    If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+    Set lst = PairDict(ReadLines(ACListPath()))
+    Set lg = PairDict(ReadLines(ACLogPath()))
+    s = %S_AC_INFO% & vbLf & vbLf
+    s = s & %S_AC_YES% & " (" & lst.Count & " " & %S_WORD% & ")" & vbLf
+    s = s & %S_AC_NO% & " (" & lg.Count & " " & %S_WORD% & ")" & vbLf
+    s = s & %S_AC_CANCEL%
+    r = MB_Msg(s, vbYesNoCancel + vbQuestion, MB_Title())
+    s = ""
+    On Error GoTo fail
+    If r = vbYes Then
+        If lst.Count = 0 Then MB_Msg %S_NOSPELL%, vbExclamation, MB_Title(): Exit Sub
+        Application.StatusBar = %S_AC_WAIT%
+        Set done = ACAddMany(lst, False)
+        For Each k In done.Keys
+            lg(k) = done(k)
+        Next k
+        If done.Count > 0 Then ACLogWrite lg
+        If IsWordApp() Then Application.StatusBar = " " Else Application.StatusBar = False
+        MB_Msg %S_AC_ADDED% & " " & done.Count & " " & %S_WORD% & "." & vbLf & vbLf & %S_AC_HOW%, vbInformation, MB_Title()
+    ElseIf r = vbNo Then
+        m = ACRemoveMany(lg)
+        lg.RemoveAll
+        ACLogWrite lg
+        MB_Msg %S_AC_REMOVED% & " " & m & " " & %S_WORD% & ".", vbInformation, MB_Title()
+    End If
+    Exit Sub
+fail:
+    Application.ScreenUpdating = True
+    If IsWordApp() Then Application.StatusBar = " " Else Application.StatusBar = False
+    MB_Msg Err.Description, vbExclamation, MB_Title()
+End Sub
 '''
 
 WORD = r'''Attribute VB_Name = "MongolBichigWord"
@@ -678,9 +902,17 @@ Public Sub MB_RibbonSpell(control As IRibbonControl)
     MongolZuvBichig
 End Sub
 
+Public Sub MB_RibbonAutoCorrect(control As IRibbonControl)
+    MongolAvtomatZasvar
+End Sub
+
+Public Sub MongolAvtomatZasvar()
+    MB_AutoCorrectDialog
+End Sub
+
 ' Kirill tekstiin zuv bichig: songoson (songoogui bol buh) barimt
 Public Sub MongolZuvBichig()
-    Dim r As Range, fr As Range, bad() As String, good() As String, n As Long, i As Long, ur As Object
+    Dim r As Range, fr As Range, bad() As String, good() As String, learn() As Boolean, n As Long, i As Long, ur As Object, k As Long
     If Documents.Count = 0 Then Exit Sub
     If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
     If Selection.Type = wdSelectionIP Or Selection.Type = wdNoSelection Then
@@ -689,7 +921,7 @@ Public Sub MongolZuvBichig()
         Set r = Selection.Range
     End If
     If Not MB_HasCyr(r.Text) Then MB_Msg %S_NOCYRSP%, vbInformation, MB_Title(): Exit Sub
-    n = MB_Spell(r.Text, bad, good)
+    n = MB_Spell(r.Text, bad, good, learn)
     If n <= 0 Then Exit Sub
     On Error Resume Next
     Set ur = Application.UndoRecord
@@ -716,7 +948,8 @@ Public Sub MongolZuvBichig()
     Next i
     Application.ScreenUpdating = True
     If Not ur Is Nothing Then ur.EndCustomRecord
-    Application.StatusBar = %S_SPELLED% & " (" & n & ")"
+    k = MB_Learn(bad, good, learn, n)
+    Application.StatusBar = %S_SPELLED% & " (" & n & ")" & IIf(k > 0, " - " & %S_AC_LEARNED% & " (" & k & ")", "")
 End Sub
 
 ' Songoson tekstiig (songoogui bol asuugaad buh barimtyg) khorvuulne
@@ -793,6 +1026,14 @@ Public Sub MB_RibbonSpell(control As IRibbonControl)
     MongolZuvBichig
 End Sub
 
+Public Sub MB_RibbonAutoCorrect(control As IRibbonControl)
+    MongolAvtomatZasvar
+End Sub
+
+Public Sub MongolAvtomatZasvar()
+    MB_AutoCorrectDialog
+End Sub
+
 Private Function WCh(ByVal s As String, ByVal i As Long) As Boolean
     Dim c As Long
     If i < 1 Or i > Len(s) Then Exit Function
@@ -828,7 +1069,7 @@ End Function
 ' Songoson nuduudiin (neg nud bol buh khuudasny) kirill tekstiin zuv bichig
 Public Sub MongolZuvBichig()
     Dim rng As Range, c As Range, parts() As String, k As Long, bad() As String, good() As String
-    Dim n As Long, i As Long, v As String, nv As String, cnt As Long
+    Dim n As Long, i As Long, v As String, nv As String, cnt As Long, learn() As Boolean, lk As Long
     If TypeName(Selection) <> "Range" Then Exit Sub
     If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
     On Error Resume Next
@@ -847,8 +1088,9 @@ Public Sub MongolZuvBichig()
     Next c
     If k = 0 Then MB_Msg %S_NOCYRSP%, vbInformation, MB_Title(): Exit Sub
     ReDim Preserve parts(0 To k - 1)
-    n = MB_Spell(Join(parts, vbLf), bad, good)
+    n = MB_Spell(Join(parts, vbLf), bad, good, learn)
     If n <= 0 Then Exit Sub
+    lk = MB_Learn(bad, good, learn, n)
     If Not Warned Then
         If MB_Msg(%S_NOUNDO%, vbOKCancel + vbInformation, MB_Title()) <> vbOK Then Exit Sub
         Warned = True
@@ -865,7 +1107,7 @@ Public Sub MongolZuvBichig()
         End If
     Next c
     Application.ScreenUpdating = True
-    Application.StatusBar = %S_SPELLED% & " (" & cnt & ")"
+    Application.StatusBar = %S_SPELLED% & " (" & cnt & ")" & IIf(lk > 0, " - " & %S_AC_LEARNED% & " (" & lk & ")", "")
 End Sub
 
 ' Songoson nuduudiin kirill tekstiig khorvuulne (tomyotoi nuded khurekhgui)
@@ -923,6 +1165,16 @@ S = {
     'S_NOCYRSP': 'Шалгах кирилл текст олдсонгүй.',
     'S_SPELLED': 'Зөв бичгийн засвар хийлээ',
     'S_SPELLUNDO': 'Зөв бичгийн засвар',
+    'S_WORD': 'үг',
+    'S_AC_INFO': 'Автомат засвар: Word, Excel-д бичих явцад (зай, цэг дарахад) алдаатай үгийг өөрөө засна.',
+    'S_AC_YES': 'Тийм — түгээмэл алдааны жагсаалтыг нэмэх',
+    'S_AC_NO': 'Үгүй — «Монгол бичиг»-ийн нэмсэн бүх автомат засварыг хасах',
+    'S_AC_CANCEL': 'Болих — юу ч өөрчлөхгүй',
+    'S_AC_WAIT': 'Автомат засвар нэмж байна…',
+    'S_AC_ADDED': 'Автомат засварт нэмлээ:',
+    'S_AC_HOW': 'Одоо «хүмүсийн» гэж бичээд зай дарахад «хүмүүсийн» болно. «Зөв бичиг» цонхонд сонгосон засвар ч автоматаар нэмэгдэнэ.',
+    'S_AC_REMOVED': 'Автомат засвараас хаслаа:',
+    'S_AC_LEARNED': 'автомат засварт нэмэв',
     'S_NOUNDO':'Excel-д макроны өөрчлөлтийг Ctrl+Z-ээр буцаах боломжгүй. Шаардлагатай бол файлаа хадгалаад үргэлжлүүлнэ үү.',
 }
 
@@ -936,13 +1188,17 @@ def fill(t):
     left = re.findall(r'%[A-Z_]+%', t)
     assert not left, left
     assert all(ord(c) < 128 for c in t)
+    # VBA-ийн нэг мөр 1023 тэмдэгтээс урт бол тэр процедур хөрвүүлэгдэхгүй (MBU hex текст урт болгодог)
+    long_lines = [l[:60] for l in t.split('\n') if len(l) > 1000]
+    assert not long_lines, long_lines
     return t
 
 for name, src in (('MongolBichigCore', CORE), ('MongolBichigWord', WORD), ('MongolBichigExcel', EXCEL)):
     with open(os.path.join(OUT, name + '.bas'), 'w', newline='\r\n', encoding='ascii') as f:
         f.write(fill(src))
 
-BTN_SPELL = '          <button id="mbSpell" label="Зөв бичиг" size="large" imageMso="Spelling" onAction="MB_RibbonSpell" screentip="Кирилл текстийн зөв бичиг" supertip="Сонгосон (сонгоогүй бол бүх) кирилл текстийн алдаатай үгсийг олж, засах санал гаргана. Толь: mn_MN (Hunspell)."/>'
+BTN_SPELL = '          <button id="mbSpell" label="Зөв бичиг" size="large" imageMso="Spelling" onAction="MB_RibbonSpell" screentip="Кирилл текстийн зөв бичиг" supertip="Сонгосон (сонгоогүй бол бүх) кирилл текстийн алдаатай үгсийг олж, засах санал гаргана. Толь: mn_MN (Hunspell)."/>' + '\n' + \
+    '          <button id="mbAutoCorrect" label="Автомат засвар" size="normal" imageMso="AutoCorrect" onAction="MB_RibbonAutoCorrect" screentip="Бичих явцад автоматаар засах" supertip="Түгээмэл алдааны жагсаалтыг Office-ийн автомат засварт (AutoCorrect) нэмэх эсвэл хасах. Нэмсний дараа алдаатай үг бичээд зай дарахад өөрөө засагдана."/>'
 
 def ribbon(tab, buttons):
     b = '\n'.join(buttons)

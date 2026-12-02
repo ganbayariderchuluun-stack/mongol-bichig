@@ -453,6 +453,7 @@ class SpellForm : Form
     readonly RichTextBox ctx;
     readonly ListBox sugg;
     readonly TextBox repl;
+    readonly CheckBox learn;
     readonly Button bReplace, bSkip, bAdd, bApply, bCancel;
     readonly Label status, head;
     static readonly Color Navy = Color.FromArgb(31, 42, 92);
@@ -475,7 +476,9 @@ class SpellForm : Form
         band.Controls.Add(head);
         Controls.Add(band);
 
-        list = new ListView { Name = "words", View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false, Location = new Point(14, 60), Size = new Size(300, 380), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left };
+        learn = new CheckBox { Name = "learn", Text = "Засварыг автомат засварт нэмэх (дараа бичихэд өөрөө засна)", Checked = true, AutoSize = true, Location = new Point(14, 428), ForeColor = Color.FromArgb(40, 44, 60), Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+        Controls.Add(learn);
+        list = new ListView { Name = "words", View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false, Location = new Point(14, 60), Size = new Size(300, 358), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left };
         list.Columns.Add("Алдаатай үг", 130);
         list.Columns.Add("Тоо", 44, HorizontalAlignment.Right);
         list.Columns.Add("Засвар", 120);
@@ -559,7 +562,7 @@ class SpellForm : Form
 
     void SetEnabled(bool on)
     {
-        foreach (Control c in new Control[] { list, sugg, repl, bReplace, bSkip, bAdd, bApply }) c.Enabled = on;
+        foreach (Control c in new Control[] { list, sugg, repl, bReplace, bSkip, bAdd, bApply, learn }) c.Enabled = on;
     }
 
     void StartCheck()
@@ -704,7 +707,7 @@ class SpellForm : Form
     {
         var sb = new StringBuilder();
         int n = 0;
-        foreach (var it in items) if (it.Repl != null) { sb.Append(it.Word).Append('\t').Append(it.Repl).Append("\r\n"); n++; }
+        foreach (var it in items) if (it.Repl != null) { sb.Append(it.Word).Append('\t').Append(it.Repl).Append(learn.Checked ? "\t1" : "").Append("\r\n"); n++; }
         File.WriteAllText(outPath, sb.ToString(), new UTF8Encoding(false));
         ExitCode = 0;
         Close();

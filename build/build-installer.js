@@ -66,7 +66,7 @@ execFileSync(csc, [
   '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:Microsoft.CSharp.dll', '/r:System.Core.dll',
   res(need[0], 'MongolBichig.dotm'), res(need[1], 'MongolBichig.xlam'), res(need[2], 'manifest.xml'),
   res(path.join(GEN, 'help.html'), 'help.html'), res(path.join(ROOT, 'assets', 'app.ico'), 'app.ico'),
-  res(spellExe, 'MongolSpell.exe'), ...dictRes.map(f => res(f, 'dict/' + path.basename(f))),
+  res(spellExe, 'MongolSpell.exe'), res(path.join(ROOT, 'autocorrect', 'mn-autocorrect.txt'), 'autocorrect.txt'),...dictRes.map(f => res(f, 'dict/' + path.basename(f))),
   path.join(ROOT, 'installer', 'Setup.cs'), path.join(GEN, 'Product.g.cs'),
 ], { stdio: 'inherit' });
 console.log('Суулгагч: ' + out + ' (' + Math.round(fs.statSync(out).size / 1024) + ' KB)');
