@@ -91,6 +91,18 @@ static class Setup
         }
     }
 
+    // build-installer.js толийг gzip-ээр шахаж шингээсэн — задлахад эх файл яг хэвээрээ гарна
+    static void ExtractGz(string res, string dest)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(dest));
+        using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(res))
+        {
+            if (s == null) throw new Exception("Суулгагч гэмтсэн байна: " + res);
+            using (var z = new System.IO.Compression.GZipStream(s, System.IO.Compression.CompressionMode.Decompress))
+            using (var f = File.Create(dest)) z.CopyTo(f);
+        }
+    }
+
     public static void Install(bool word, bool excel, bool addin, Action<string> log)
     {
         log = log ?? (_ => { });
@@ -99,6 +111,14 @@ static class Setup
         Extract("help.html", Path.Combine(InstallDir, "help.html"));
         Extract("app.ico", Path.Combine(InstallDir, "app.ico"));
         File.Copy(Assembly.GetExecutingAssembly().Location, Path.Combine(InstallDir, "uninstall.exe"), true);
+        if (word || excel)
+        {
+            log("Зөв бичгийн толь…");
+            foreach (var p in Process.GetProcessesByName("MongolSpell")) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
+            Extract("MongolSpell.exe", Path.Combine(InstallDir, "MongolSpell.exe"));
+            foreach (var f in new[] { "mn_MN.aff", "mn_MN.dic", "README_mn_MN.txt", "lppl.txt" })
+                ExtractGz("dict/" + f + ".gz", Path.Combine(InstallDir, @"dict\" + f));
+        }
 
         if (word)
         {
@@ -132,7 +152,7 @@ static class Setup
             k.SetValue("QuietUninstallString", "\"" + Path.Combine(InstallDir, "uninstall.exe") + "\" /uninstall /S");
             k.SetValue("NoModify", 1, RegistryValueKind.DWord);
             k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-            k.SetValue("EstimatedSize", 200, RegistryValueKind.DWord);
+            k.SetValue("EstimatedSize", 19000, RegistryValueKind.DWord);
             k.SetValue("Components", (word ? "word " : "") + (excel ? "excel " : "") + (addin ? "addin" : ""));
         }
         try
@@ -225,6 +245,7 @@ static class Setup
                 if (MessageBox.Show(run + " нээлттэй байна. Хаагаад «Retry» дарна уу.", Product.Name, MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning) != DialogResult.Retry) return 1;
             }
         }
+        foreach (var p in Process.GetProcessesByName("MongolSpell")) { try { p.Kill(); } catch { } }
         TryDelete(Path.Combine(WordStartup, "MongolBichig.dotm"));
         TryDelete(Path.Combine(ExcelAddins, "MongolBichig.xlam"));
         UnregisterExcel();
@@ -259,13 +280,13 @@ class SetupForm : Form
 
         var band = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Color.FromArgb(31, 42, 92) };
         band.Controls.Add(new Label { Text = Product.Name, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 15f), AutoSize = true, Location = new Point(20, 16) });
-        band.Controls.Add(new Label { Text = "Word, Excel дотроо кирилл текстийг монгол бичигт хөрвүүлнэ.", ForeColor = Color.FromArgb(207, 212, 238), AutoSize = true, Location = new Point(22, 56) });
+        band.Controls.Add(new Label { Text = "Word, Excel дотроо кирилл текстийг монгол бичигт хөрвүүлж, зөв бичгийг шалгана.", ForeColor = Color.FromArgb(207, 212, 238), AutoSize = true, Location = new Point(22, 56) });
         Controls.Add(band);
 
         int y = 110;
         Controls.Add(new Label { Text = "Суулгах хэсгүүд:", Font = new Font("Segoe UI Semibold", 10f), AutoSize = true, Location = new Point(20, y) });
-        cbWord = Check("Microsoft Word — «Нүүр» цэсэнд «Монгол бичиг» товч", true, y += 30);
-        cbExcel = Check("Microsoft Excel — товч болон =MONGOL(A1) томьёо", true, y += 28);
+        cbWord = Check("Microsoft Word — «Монгол бичиг», «Зөв бичиг» товч", true, y += 30);
+        cbExcel = Check("Microsoft Excel — товч, =MONGOL(A1) томьёо, зөв бичиг", true, y += 28);
         cbAddin = Check("Office Add-in (хажуугийн самбар, интернэт шаардлагатай)", false, y += 28);
         var note = new Label
         {

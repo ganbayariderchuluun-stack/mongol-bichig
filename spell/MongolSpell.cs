@@ -1,0 +1,718 @@
+// Монгол бичиг — кирилл текстийн зөв бичгийн шалгагч (Word/Excel-ийн VBA дууддаг туслах програм).
+//   MongolSpell.exe <in.txt> <out.txt>     — in.txt (UTF-8) текстийг шалгаж цонх нээнэ; сонгосон засварыг
+//                                            out.txt-д "буруу<TAB>зөв" мөрөөр бичнэ.
+//                                            Гаралтын код: 0 = хэрэглэх, 1 = болих/алдаа, 2 = алдаа олдсонгүй
+//   MongolSpell.exe /batch <in> <out>      — тест: мөр бүрийн үгэнд "үг<TAB>1|0<TAB>санал|санал" (JS-тэй харьцуулна)
+// Хөдөлгүүр нь spell/hunspell.js-тэй яг ижил алгоритм (tools/spelltest.js, tools/spellparity.js).
+// Толь: mn_MN (LPPL 1.3) — exe-ийн дэргэдэх dict\ хавтаст өөрчлөгдөөгүйгээр.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+
+[assembly: AssemblyTitle("Монгол бичиг — зөв бичиг")]
+[assembly: AssemblyProduct("Монгол бичиг хөрвүүлэгч")]
+[assembly: AssemblyVersion(SpellProduct.Version + ".0")]
+[assembly: AssemblyFileVersion(SpellProduct.Version + ".0")]
+
+static partial class SpellProduct { }
+
+class Speller
+{
+    class Cond { public string[] Sets; public bool[] Neg; }
+    class Sfx { public string Flag, Strip, Add; public string[] Cont; public Cond C; public bool OnlyCpd; }
+
+    bool flagLong;
+    readonly Dictionary<string, List<Sfx>> sfxByAdd = new Dictionary<string, List<Sfx>>();
+    readonly Dictionary<string, Dictionary<string, List<Sfx>>> contIndex = new Dictionary<string, Dictionary<string, List<Sfx>>>();
+    int maxAdd;
+    readonly List<string[]> rep = new List<string[]>();
+    readonly List<List<string>> map = new List<List<string>>();
+    string key = "", tryChars = "";
+    string FORBID = "!!", NOSUG = null, ONLYCPD = null;
+    public readonly Dictionary<string, string> Words = new Dictionary<string, string>(700000, StringComparer.Ordinal);
+    public readonly HashSet<string> User = new HashSet<string>(StringComparer.Ordinal);
+
+    public Speller(string aff, string dic) { ParseAff(aff); ParseDic(dic); }
+
+    static readonly char[] WS = { ' ', '\t' };
+
+    string[] SplitFlags(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return new string[0];
+        if (!flagLong) return s.Select(c => c.ToString()).ToArray();
+        var o = new List<string>();
+        for (int i = 0; i + 1 < s.Length; i += 2) o.Add(s.Substring(i, 2));
+        return o.ToArray();
+    }
+
+    public static bool HasFlag(string flags, string f)
+    {
+        if (flags == null || f == null) return false;
+        for (int i = 0; i + 1 < flags.Length; i += 2) if (flags[i] == f[0] && flags[i + 1] == f[1]) return true;
+        return false;
+    }
+
+    static Cond CompileCond(string c)
+    {
+        if (string.IsNullOrEmpty(c) || c == ".") return null;
+        var sets = new List<string>(); var neg = new List<bool>();
+        int i = 0;
+        while (i < c.Length)
+        {
+            char ch = c[i];
+            if (ch == '[')
+            {
+                int j = c.IndexOf(']', i);
+                string body = c.Substring(i + 1, j - i - 1); bool n = false;
+                if (body.Length > 0 && body[0] == '^') { n = true; body = body.Substring(1); }
+                sets.Add(body); neg.Add(n);
+                i = j + 1;
+            }
+            else if (ch == '.') { sets.Add(null); neg.Add(false); i++; }
+            else { sets.Add(ch.ToString()); neg.Add(false); i++; }
+        }
+        return new Cond { Sets = sets.ToArray(), Neg = neg.ToArray() };
+    }
+
+    static bool CondOk(Cond c, string s)
+    {
+        if (c == null) return true;
+        int n = c.Sets.Length;
+        if (s.Length < n) return false;
+        int off = s.Length - n;
+        for (int i = 0; i < n; i++)
+        {
+            var set = c.Sets[i];
+            if (set == null) continue;
+            bool inSet = set.IndexOf(s[off + i]) >= 0;
+            if (inSet == c.Neg[i]) return false;
+        }
+        return true;
+    }
+
+    static bool AllDigits(string s) { if (s.Length == 0) return false; foreach (char c in s) if (c < '0' || c > '9') return false; return true; }
+
+    void ParseAff(string text)
+    {
+        bool keyDone = false;
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (line.Length == 0 || line[0] == '#') continue;
+            var p = line.Trim().Split(WS, StringSplitOptions.RemoveEmptyEntries);
+            if (p.Length == 0) continue;
+            switch (p[0])
+            {
+                case "FLAG": flagLong = p.Length > 1 && p[1] == "long"; break;
+                case "FORBIDDENWORD": if (p.Length > 1) FORBID = p[1]; break;
+                case "NOSUGGEST": if (p.Length > 1) NOSUG = p[1]; break;
+                case "ONLYINCOMPOUND": if (p.Length > 1) ONLYCPD = p[1]; break;
+                case "TRY": tryChars = p.Length > 1 ? p[1] : ""; break;
+                case "KEY": if (!keyDone) { key = p.Length > 1 ? p[1] : ""; keyDone = true; } break;
+                case "REP": if (p.Length >= 3) rep.Add(new[] { p[1], p[2] }); break;
+                case "MAP":
+                    if (p.Length >= 2 && !AllDigits(p[1]))
+                    {
+                        var g = new List<string>(); string s = p[1];
+                        for (int i = 0; i < s.Length; i++)
+                        {
+                            if (s[i] == '(') { int j = s.IndexOf(')', i); g.Add(s.Substring(i + 1, j - i - 1)); i = j; }
+                            else g.Add(s[i].ToString());
+                        }
+                        map.Add(g);
+                    }
+                    break;
+                case "SFX":
+                    {
+                        if (p.Length == 4 && (p[2] == "Y" || p[2] == "N") && AllDigits(p[3])) break;
+                        if (p.Length < 4) break;
+                        string strip = p[2] == "0" ? "" : p[2];
+                        var ac = p[3].Split('/');
+                        string add = ac[0] == "0" ? "" : ac[0];
+                        var e = new Sfx { Flag = p[1], Strip = strip, Add = add, Cont = ac.Length > 1 && ac[1].Length > 0 ? SplitFlags(ac[1]) : null, C = CompileCond(p.Length > 4 ? p[4] : null) };
+                        if (e.Cont != null && ONLYCPD != null && Array.IndexOf(e.Cont, ONLYCPD) >= 0) e.OnlyCpd = true;
+                        List<Sfx> l;
+                        if (!sfxByAdd.TryGetValue(add, out l)) sfxByAdd[add] = l = new List<Sfx>();
+                        l.Add(e);
+                        if (add.Length > maxAdd) maxAdd = add.Length;
+                        if (e.Cont != null) foreach (var cf in e.Cont)
+                            {
+                                Dictionary<string, List<Sfx>> m;
+                                if (!contIndex.TryGetValue(cf, out m)) contIndex[cf] = m = new Dictionary<string, List<Sfx>>();
+                                if (!m.TryGetValue(add, out l)) m[add] = l = new List<Sfx>();
+                                l.Add(e);
+                            }
+                        break;
+                    }
+            }
+        }
+    }
+
+    void ParseDic(string text)
+    {
+        int i = text.IndexOf('\n') + 1, len = text.Length;
+        while (i < len)
+        {
+            int j = text.IndexOf('\n', i);
+            if (j < 0) j = len;
+            int end = j;
+            if (end > i && text[end - 1] == '\r') end--;
+            int ln = end - i;
+            int start = i;
+            i = j + 1;
+            if (ln == 0 || text[start] == '#') continue;
+            int sp = -1;
+            for (int k = start; k < end; k++) if (text[k] == ' ' || text[k] == '\t') { sp = k; break; }
+            if (sp >= 0) end = sp;
+            int sl = -1;
+            for (int k = start + 1; k < end; k++) if (text[k] == '/') { sl = k; break; }
+            string w, f;
+            if (sl > 0) { w = text.Substring(start, sl - start); f = text.Substring(sl + 1, end - sl - 1); }
+            else { w = text.Substring(start, end - start); f = ""; }
+            string prev;
+            Words[w] = Words.TryGetValue(w, out prev) ? prev + f : f;
+        }
+    }
+
+    string Root(string w)
+    {
+        string f;
+        if (!Words.TryGetValue(w, out f)) return User.Contains(w) ? "" : null;
+        if (HasFlag(f, FORBID) || (ONLYCPD != null && HasFlag(f, ONLYCPD))) return null;
+        return f;
+    }
+
+    string Form(string w)
+    {
+        var r = Root(w);
+        if (r != null) return r;
+        int n = w.Length;
+        for (int L = 0; L <= Math.Min(n, maxAdd); L++)
+        {
+            List<Sfx> list;
+            if (!sfxByAdd.TryGetValue(w.Substring(n - L), out list)) continue;
+            string stem = w.Substring(0, n - L);
+            foreach (var e in list)
+            {
+                if (e.OnlyCpd) continue;
+                string bs = stem + e.Strip;
+                if (bs.Length == 0 || !CondOk(e.C, bs)) continue;
+                string f;
+                if (Words.TryGetValue(bs, out f) && HasFlag(f, e.Flag) && !HasFlag(f, FORBID)) return f;
+                Dictionary<string, List<Sfx>> inner;
+                if (!contIndex.TryGetValue(e.Flag, out inner)) continue;
+                int m = bs.Length;
+                for (int L1 = 0; L1 <= Math.Min(m, maxAdd); L1++)
+                {
+                    List<Sfx> l1;
+                    if (!inner.TryGetValue(bs.Substring(m - L1), out l1)) continue;
+                    string stem1 = bs.Substring(0, m - L1);
+                    foreach (var e1 in l1)
+                    {
+                        string b1 = stem1 + e1.Strip;
+                        if (b1.Length == 0 || !CondOk(e1.C, b1)) continue;
+                        string f1;
+                        if (Words.TryGetValue(b1, out f1) && HasFlag(f1, e1.Flag) && !HasFlag(f1, FORBID)) return f1;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    static string Up(string s) { return s.ToUpperInvariant(); }
+    static string Lo(string s) { return s.ToLowerInvariant(); }
+
+    public static int CapType(string w)
+    {
+        string up = Up(w), lo = Lo(w);
+        if (w == lo) return 0;
+        if (w == up && w.Length > 1) return 2;
+        if (w[0] == up[0] && w.Substring(1) == lo.Substring(1)) return 1;
+        return 3;
+    }
+    public static string InitCap(string w) { return Up(w.Substring(0, 1)) + Lo(w.Substring(1)); }
+
+    bool CheckCased(string w)
+    {
+        if (Form(w) != null) return true;
+        int ct = CapType(w);
+        if (ct == 1 || ct == 3) return Form(Lo(w)) != null;
+        if (ct == 2) return Form(Lo(w)) != null || Form(InitCap(w)) != null;
+        return false;
+    }
+
+    static readonly Regex LETTER = new Regex("[А-Яа-яЁёӨөҮү]");
+
+    public bool Check(string word)
+    {
+        if (string.IsNullOrEmpty(word) || !LETTER.IsMatch(word)) return true;
+        if (CheckCased(word)) return true;
+        if (word.Contains("-"))
+        {
+            var parts = word.Split('-').Where(x => x.Length > 0).ToArray();
+            if (parts.Length == 0) return true;
+            if (CheckCased(parts[0])) return true;
+        }
+        return false;
+    }
+
+    bool Ok(string w)
+    {
+        var f = Form(w);
+        return f != null && !(NOSUG != null && HasFlag(f, NOSUG));
+    }
+
+    public List<string> Suggest(string word, int max = 8)
+    {
+        int ct = CapType(word);
+        string w = ct == 0 ? word : Lo(word);
+        var outl = new List<Tuple<int, int, string>>();
+        var seen = new HashSet<string>(StringComparer.Ordinal) { w };
+        int wt = 0;
+        Action<string> add = c =>
+        {
+            if (!seen.Add(c)) return;
+            if (c.Contains(" ")) { if (c.Split(' ').All(x => x.Length > 1 && Ok(x))) outl.Add(Tuple.Create(wt, outl.Count, c)); }
+            else if (Ok(c)) outl.Add(Tuple.Create(wt, outl.Count, c));
+        };
+        if (ct != 0)
+        {
+            string ic = InitCap(w);
+            if (ic != word && Ok(ic)) outl.Add(Tuple.Create(-1, -1, ic));
+        }
+        foreach (var r in rep)
+        {
+            string to = r[1].Replace('_', ' '), f = r[0];
+            bool start = false, end = false;
+            if (f.Length > 0 && f[0] == '^') { start = true; f = f.Substring(1); }
+            if (f.EndsWith("$")) { end = true; f = f.Substring(0, f.Length - 1); }
+            if (f.Length == 0) continue;
+            if (start || end)
+            {
+                if (start && end) { if (w == f) add(to); }
+                else if (start) { if (w.StartsWith(f, StringComparison.Ordinal)) add(to + w.Substring(f.Length)); }
+                else if (w.EndsWith(f, StringComparison.Ordinal)) add(w.Substring(0, w.Length - f.Length) + to);
+                continue;
+            }
+            int i = w.IndexOf(f, StringComparison.Ordinal);
+            while (i >= 0) { add(w.Substring(0, i) + to + w.Substring(i + f.Length)); i = w.IndexOf(f, i + 1, StringComparison.Ordinal); }
+        }
+        wt = 1;
+        foreach (var g in map) foreach (var a in g)
+            {
+                int i = w.IndexOf(a, StringComparison.Ordinal);
+                while (i >= 0)
+                {
+                    foreach (var b in g) if (b != a) add(w.Substring(0, i) + b + w.Substring(i + a.Length));
+                    i = w.IndexOf(a, i + 1, StringComparison.Ordinal);
+                }
+            }
+        wt = 2;
+        for (int i = 0; i + 1 < w.Length; i++) add(w.Substring(0, i) + w[i + 1] + w[i] + w.Substring(i + 2));
+        var T = tryChars.Where(c => c.ToString() == Lo(c.ToString())).ToArray();
+        wt = 3;
+        for (int i = 0; i <= w.Length; i++) foreach (var c in T) add(w.Substring(0, i) + c + w.Substring(i));
+        wt = 4;
+        var groups = key.Split('|');
+        for (int i = 0; i < w.Length; i++) foreach (var g in groups)
+            {
+                int k = g.IndexOf(w[i]);
+                if (k < 0) continue;
+                if (k > 0) add(w.Substring(0, i) + g[k - 1] + w.Substring(i + 1));
+                if (k + 1 < g.Length) add(w.Substring(0, i) + g[k + 1] + w.Substring(i + 1));
+            }
+        wt = 5;
+        for (int i = 0; i < w.Length; i++) add(w.Substring(0, i) + w.Substring(i + 1));
+        wt = 6;
+        for (int i = 0; i < w.Length; i++) foreach (var c in T) if (c != w[i]) add(w.Substring(0, i) + c + w.Substring(i + 1));
+        wt = 7;
+        for (int i = 2; i < w.Length - 1; i++) add(w.Substring(0, i) + " " + w.Substring(i));
+        var res = outl.OrderBy(x => x.Item1).ThenBy(x => x.Item2).Take(max).Select(x => x.Item3).ToList();
+        if (ct == 1) res = res.Select(s => s[0].ToString() == Up(s[0].ToString()) ? s : InitCap(s)).ToList();
+        else if (ct == 2) res = res.Select(Up).ToList();
+        return res.Distinct().ToList();
+    }
+
+    public void AddWord(string w) { User.Add(w); User.Add(Lo(w)); }
+
+    public class Token { public string Word; public int Start, End; }
+    static readonly Regex TOK = new Regex("[А-Яа-яЁёӨөҮү]+(?:-[А-Яа-яЁёӨөҮү]+)*");
+    static readonly Regex LATDIG = new Regex("[0-9A-Za-z]");
+    static readonly Regex LATDIGUP = new Regex("[0-9A-Za-zА-ЯЁӨҮ]");
+
+    public static List<Token> Tokenize(string text)
+    {
+        var o = new List<Token>();
+        foreach (Match m in TOK.Matches(text))
+        {
+            int s = m.Index, e = s + m.Length;
+            string before = s > 0 ? text[s - 1].ToString() : "", after = e < text.Length ? text[e].ToString() : "";
+            if (LATDIG.IsMatch(before) || LATDIG.IsMatch(after)) continue;
+            if (before == "-" && s >= 2 && LATDIGUP.IsMatch(text[s - 2].ToString())) continue;
+            o.Add(new Token { Word = m.Value, Start = s, End = e });
+        }
+        return o;
+    }
+}
+
+static class Program
+{
+    public static string AppDir { get { return Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location); } }
+    public static string UserDictPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"MongolBichig\userdict.txt"); } }
+
+    public static string DictDir()
+    {
+        string d = Path.Combine(AppDir, "dict");
+        if (File.Exists(Path.Combine(d, "mn_MN.dic"))) return d;
+        // хөгжүүлэлт: repo-ийн third_party\mn_MN
+        for (var p = new DirectoryInfo(AppDir); p != null; p = p.Parent)
+        {
+            d = Path.Combine(p.FullName, @"third_party\mn_MN");
+            if (File.Exists(Path.Combine(d, "mn_MN.dic"))) return d;
+        }
+        throw new Exception("Зөв бичгийн толь (mn_MN.dic) олдсонгүй. Програмаа дахин суулгана уу.");
+    }
+
+    public static Speller Load()
+    {
+        string d = DictDir();
+        var sp = new Speller(File.ReadAllText(Path.Combine(d, "mn_MN.aff"), Encoding.UTF8), File.ReadAllText(Path.Combine(d, "mn_MN.dic"), Encoding.UTF8));
+        try
+        {
+            if (File.Exists(UserDictPath))
+                foreach (var l in File.ReadAllLines(UserDictPath, Encoding.UTF8)) { var w = l.Trim(); if (w.Length > 0) sp.AddWord(w); }
+        }
+        catch { }
+        return sp;
+    }
+
+    public static void SaveUserWord(string w)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(UserDictPath));
+        File.AppendAllText(UserDictPath, w + "\r\n", new UTF8Encoding(false));
+    }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        try
+        {
+            if (args.Length >= 3 && args[0] == "/batch")
+            {
+                var sp = Load();
+                var sb = new StringBuilder();
+                foreach (var l in File.ReadAllLines(args[1], Encoding.UTF8))
+                {
+                    if (l.Length == 0) continue;
+                    bool ok = sp.Check(l);
+                    sb.Append(l).Append('\t').Append(ok ? "1" : "0").Append('\t').Append(ok ? "" : string.Join("|", sp.Suggest(l))).Append('\n');
+                }
+                File.WriteAllText(args[2], sb.ToString(), new UTF8Encoding(false));
+                return 0;
+            }
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            if (args.Length < 2)
+            {
+                MessageBox.Show("Энэ програмыг Word/Excel-ийн «Зөв бичиг» товч дуудна.", SpellForm.Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return 1;
+            }
+            string text = File.ReadAllText(args[0], Encoding.UTF8);
+            var f = new SpellForm(text, args[1]);
+            Application.Run(f);
+            return f.ExitCode;
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(e.Message, SpellForm.Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+    }
+}
+
+class SpellForm : Form
+{
+    public const string Title = "Монгол бичиг — зөв бичиг";
+    public int ExitCode = 1;
+
+    class Item { public string Word; public int Count, Pos; public string Repl; public bool Added; public List<string> Sugg; }
+
+    readonly string text, outPath;
+    Speller sp;
+    readonly List<Item> items = new List<Item>();
+
+    readonly ListView list;
+    readonly RichTextBox ctx;
+    readonly ListBox sugg;
+    readonly TextBox repl;
+    readonly Button bReplace, bSkip, bAdd, bApply, bCancel;
+    readonly Label status, head;
+    static readonly Color Navy = Color.FromArgb(31, 42, 92);
+
+    public SpellForm(string text, string outPath)
+    {
+        this.text = text; this.outPath = outPath;
+        Text = Title;
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+        StartPosition = FormStartPosition.CenterScreen;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        Font = new Font("Segoe UI", 9.5f);
+        ClientSize = new Size(820, 500);
+        MinimumSize = new Size(700, 420);
+        BackColor = Color.White;
+        KeyPreview = true;
+
+        var band = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Navy };
+        head = new Label { Text = "Зөв бичиг шалгаж байна…", ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 12f), AutoSize = true, Location = new Point(14, 11) };
+        band.Controls.Add(head);
+        Controls.Add(band);
+
+        list = new ListView { Name = "words", View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false, Location = new Point(14, 60), Size = new Size(300, 380), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left };
+        list.Columns.Add("Алдаатай үг", 130);
+        list.Columns.Add("Тоо", 44, HorizontalAlignment.Right);
+        list.Columns.Add("Засвар", 120);
+        list.SelectedIndexChanged += (s, e) => ShowItem();
+        Controls.Add(list);
+
+        int x = 330;
+        Controls.Add(new Label { Text = "Өгүүлбэр:", AutoSize = true, Location = new Point(x, 60), ForeColor = Color.FromArgb(91, 97, 120) });
+        ctx = new RichTextBox { Name = "context", ReadOnly = true, BorderStyle = BorderStyle.FixedSingle, BackColor = Color.FromArgb(248, 249, 252), Location = new Point(x, 80), Size = new Size(476, 92), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, Font = new Font("Segoe UI", 10.5f), ScrollBars = RichTextBoxScrollBars.Vertical };
+        Controls.Add(ctx);
+
+        Controls.Add(new Label { Text = "Санал:", AutoSize = true, Location = new Point(x, 182), ForeColor = Color.FromArgb(91, 97, 120) });
+        sugg = new ListBox { Name = "suggestions", Location = new Point(x, 202), Size = new Size(300, 170), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left, Font = new Font("Segoe UI", 10.5f), IntegralHeight = false };
+        sugg.SelectedIndexChanged += (s, e) => { if (sugg.SelectedItem != null) repl.Text = (string)sugg.SelectedItem; };
+        sugg.DoubleClick += (s, e) => DoReplace();
+        Controls.Add(sugg);
+
+        Controls.Add(new Label { Text = "Солих үг:", AutoSize = true, Location = new Point(x, 380), ForeColor = Color.FromArgb(91, 97, 120), Anchor = AnchorStyles.Bottom | AnchorStyles.Left });
+        repl = new TextBox { Name = "replacement", Location = new Point(x, 400), Size = new Size(300, 28), Anchor = AnchorStyles.Bottom | AnchorStyles.Left, Font = new Font("Segoe UI", 10.5f) };
+        repl.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; DoReplace(); } };
+        Controls.Add(repl);
+
+        int bx = 646;
+        bReplace = Btn("Солих", bx, 202, true); bReplace.Click += (s, e) => DoReplace(); bReplace.Name = "replace";
+        bSkip = Btn("Алгасах", bx, 244, false); bSkip.Click += (s, e) => DoSkip(); bSkip.Name = "skip";
+        bAdd = Btn("Толинд нэмэх", bx, 286, false); bAdd.Click += (s, e) => DoAdd(); bAdd.Name = "adddict";
+        foreach (var b in new[] { bReplace, bSkip, bAdd }) b.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+        status = new Label { Text = "", AutoSize = false, Location = new Point(14, 456), Size = new Size(440, 30), ForeColor = Color.FromArgb(91, 97, 120), Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right, TextAlign = ContentAlignment.MiddleLeft };
+        Controls.Add(status);
+        bApply = Btn("Хэрэглэх", 562, 452, true); bApply.Click += (s, e) => DoApply(); bApply.Name = "apply";
+        bCancel = Btn("Болих", 694, 452, false); bCancel.Click += (s, e) => Close(); bCancel.Name = "cancel";
+        bApply.Anchor = bCancel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+        bApply.Size = bCancel.Size = new Size(124, 36);
+        CancelButton = bCancel;
+        SetEnabled(false);
+
+#if AUTOTEST
+        // Тестийн хувилбар (tools/spell-office-test.ps1): цонх дэлгэцнээс гадуур, хэрэглэгчийн фокус авахгүй
+        StartPosition = FormStartPosition.Manual; Location = new Point(-4000, -4000); ShowInTaskbar = false;
+        Shown += (s, e) => StartCheck();
+#else
+        Shown += (s, e) => { TopMost = true; Activate(); TopMost = false; StartCheck(); };
+#endif
+    }
+
+#if AUTOTEST
+    // %TEMP%\mb-spell-autotest.txt мөр бүр: replace | skip | custom<TAB>үг — одоогийн үгэнд дарааллаар хийнэ.
+    // Үр дүн: mb-spell-autotest.log (үгс, санал), .png (цонхны зураг), дараа нь «Хэрэглэх».
+    void AutoTest()
+    {
+        string tmp = Path.GetTempPath();
+        string f = Path.Combine(tmp, "mb-spell-autotest.txt");
+        if (!File.Exists(f)) return;
+        var log = new StringBuilder();
+        foreach (ListViewItem li in list.Items) log.Append("word\t").Append(li.Text).Append('\n');
+        foreach (var l in File.ReadAllLines(f, Encoding.UTF8))
+        {
+            var it = Cur;
+            if (it == null || l.Length == 0) break;
+            log.Append("sugg\t").Append(it.Word).Append('\t').Append(string.Join("|", it.Sugg ?? new List<string>())).Append('\n');
+            var p = l.Split('\t');
+            if (p[0] == "custom") repl.Text = p[1];
+            if (p[0] == "skip") DoSkip(); else DoReplace();
+        }
+        Application.DoEvents();
+        using (var bmp = new Bitmap(Width, Height)) { DrawToBitmap(bmp, new Rectangle(Point.Empty, Size)); bmp.Save(Path.Combine(tmp, "mb-spell-autotest.png")); }
+        File.WriteAllText(Path.Combine(tmp, "mb-spell-autotest.log"), log.ToString(), new UTF8Encoding(false));
+        DoApply();
+    }
+#endif
+
+    Button Btn(string t, int x, int y, bool primary)
+    {
+        var b = new Button { Text = t, Location = new Point(x, y), Size = new Size(160, 36) };
+        if (primary) { b.BackColor = Navy; b.ForeColor = Color.White; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderColor = Navy; }
+        else b.FlatStyle = FlatStyle.System;
+        Controls.Add(b);
+        return b;
+    }
+
+    void SetEnabled(bool on)
+    {
+        foreach (Control c in new Control[] { list, sugg, repl, bReplace, bSkip, bAdd, bApply }) c.Enabled = on;
+    }
+
+    void StartCheck()
+    {
+        status.Text = "Толь ачаалж байна…";
+        var th = new Thread(() =>
+        {
+            try
+            {
+                var s = Program.Load();
+                var found = new Dictionary<string, Item>(StringComparer.Ordinal);
+                var order = new List<Item>();
+                foreach (var t in Speller.Tokenize(text))
+                {
+                    Item it;
+                    if (found.TryGetValue(t.Word, out it)) { it.Count++; continue; }
+                    if (s.Check(t.Word)) { found[t.Word] = new Item { Word = t.Word, Count = 1, Pos = -1 }; continue; }
+                    it = new Item { Word = t.Word, Count = 1, Pos = t.Start };
+                    found[t.Word] = it; order.Add(it);
+                }
+                BeginInvoke((Action)(() => Loaded(s, order)));
+            }
+            catch (Exception ex)
+            {
+                BeginInvoke((Action)(() => { MessageBox.Show(this, ex.Message, Title, MessageBoxButtons.OK, MessageBoxIcon.Error); Close(); }));
+            }
+        });
+        th.IsBackground = true;
+        th.Start();
+    }
+
+    void Loaded(Speller s, List<Item> found)
+    {
+        sp = s;
+        items.AddRange(found);
+        if (items.Count == 0)
+        {
+            MessageBox.Show(this, "Зөв бичгийн алдаа олдсонгүй.", Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            ExitCode = 2;
+            Close();
+            return;
+        }
+        head.Text = "Алдаатай байж болох " + items.Count + " үг";
+        foreach (var it in items)
+        {
+            var li = new ListViewItem(new[] { it.Word, it.Count.ToString(), "" }) { Tag = it };
+            list.Items.Add(li);
+        }
+        SetEnabled(true);
+        status.Text = "Засвараа сонгоод «Хэрэглэх» дарна уу. Сонгоогүй үг өөрчлөгдөхгүй.";
+        list.Items[0].Selected = true;
+        list.Focus();
+#if AUTOTEST
+        BeginInvoke((Action)AutoTest);
+#endif
+    }
+
+    Item Cur { get { return list.SelectedItems.Count > 0 ? (Item)list.SelectedItems[0].Tag : null; } }
+
+    void ShowItem()
+    {
+        var it = Cur;
+        if (it == null) return;
+        // Өгүүлбэр: үг орсон мөр (≈ 220 тэмдэгт)
+        int a = it.Pos, b = it.Pos + it.Word.Length;
+        int ls = a, le = b;
+        while (ls > 0 && "\r\n\v\a\f".IndexOf(text[ls - 1]) < 0 && a - ls < 110) ls--;
+        while (le < text.Length && "\r\n\v\a\f".IndexOf(text[le]) < 0 && le - b < 110) le++;
+        string pre = (ls > 0 && "\r\n\v\a\f".IndexOf(text[ls - 1]) < 0 ? "…" : "") + text.Substring(ls, a - ls);
+        string post = text.Substring(b, le - b) + (le < text.Length && "\r\n\v\a\f".IndexOf(text[le]) < 0 ? "…" : "");
+        ctx.Clear();
+        ctx.SelectionColor = Color.FromArgb(40, 44, 60);
+        ctx.AppendText(pre);
+        ctx.SelectionColor = Color.FromArgb(200, 30, 30);
+        ctx.SelectionFont = new Font(ctx.Font, FontStyle.Bold | FontStyle.Underline);
+        ctx.AppendText(it.Word);
+        ctx.SelectionColor = Color.FromArgb(40, 44, 60);
+        ctx.SelectionFont = ctx.Font;
+        ctx.AppendText(post);
+
+        if (it.Sugg == null) it.Sugg = sp.Suggest(it.Word);
+        sugg.BeginUpdate();
+        sugg.Items.Clear();
+        foreach (var x in it.Sugg) sugg.Items.Add(x);
+        sugg.EndUpdate();
+        if (it.Repl != null) repl.Text = it.Repl;
+        else if (sugg.Items.Count > 0) sugg.SelectedIndex = 0;
+        else repl.Text = it.Word;
+        if (sugg.Items.Count == 0) status.Text = "Санал олдсонгүй — «Солих үг»-д зөвийг нь бичиж болно.";
+        else status.Text = "Засвараа сонгоод «Хэрэглэх» дарна уу. Сонгоогүй үг өөрчлөгдөхгүй.";
+    }
+
+    void Next()
+    {
+        int i = list.SelectedIndices.Count > 0 ? list.SelectedIndices[0] : -1;
+        for (int k = i + 1; k < list.Items.Count; k++)
+        {
+            var it = (Item)list.Items[k].Tag;
+            if (it.Repl == null && !it.Added) { list.Items[k].Selected = true; list.Items[k].EnsureVisible(); return; }
+        }
+        bApply.Focus();
+        status.Text = "Бүх үгийг харлаа. «Хэрэглэх» дарж засварыг баримтад оруулна.";
+    }
+
+    void Mark(int idx, string text, Color c)
+    {
+        var li = list.Items[idx];
+        li.SubItems[2].Text = text;
+        li.ForeColor = c;
+    }
+
+    void DoReplace()
+    {
+        var it = Cur; if (it == null) return;
+        string r = repl.Text.Trim();
+        if (r.Length == 0 || r == it.Word) { DoSkip(); return; }
+        if (r.IndexOf('\t') >= 0 || r.IndexOf('\n') >= 0) return;
+        it.Repl = r; it.Added = false;
+        Mark(list.SelectedIndices[0], "→ " + r, Color.FromArgb(29, 122, 70));
+        Next();
+    }
+
+    void DoSkip()
+    {
+        var it = Cur; if (it == null) return;
+        it.Repl = null;
+        Mark(list.SelectedIndices[0], "алгассан", Color.FromArgb(120, 120, 120));
+        Next();
+    }
+
+    void DoAdd()
+    {
+        var it = Cur; if (it == null) return;
+        try { Program.SaveUserWord(it.Word); } catch (Exception ex) { MessageBox.Show(this, ex.Message, Title); return; }
+        sp.AddWord(it.Word);
+        it.Added = true; it.Repl = null;
+        Mark(list.SelectedIndices[0], "толинд нэмсэн", Color.FromArgb(31, 42, 92));
+        Next();
+    }
+
+    void DoApply()
+    {
+        var sb = new StringBuilder();
+        int n = 0;
+        foreach (var it in items) if (it.Repl != null) { sb.Append(it.Word).Append('\t').Append(it.Repl).Append("\r\n"); n++; }
+        File.WriteAllText(outPath, sb.ToString(), new UTF8Encoding(false));
+        ExitCode = 0;
+        Close();
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == (Keys.Alt | Keys.S)) { DoReplace(); return true; }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+}

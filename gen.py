@@ -51,6 +51,8 @@ Private Declare PtrSafe Function GlobalLock Lib "kernel32" (ByVal hMem As LongPt
 Private Declare PtrSafe Function GlobalUnlock Lib "kernel32" (ByVal hMem As LongPtr) As Long
 Private Declare PtrSafe Function lstrlenW Lib "kernel32" (ByVal lpString As LongPtr) As Long
 Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal Destination As LongPtr, ByVal Source As LongPtr, ByVal Length As LongPtr)
+Private Declare PtrSafe Function MessageBoxW Lib "user32" (ByVal hwnd As LongPtr, ByVal lpText As LongPtr, ByVal lpCaption As LongPtr, ByVal uType As Long) As Long
+Private Declare PtrSafe Function GetActiveWindow Lib "user32" () As LongPtr
 
 Private Const TRIAL_DAYS As Long = %TRIAL%
 Private Const PUBHEX As String = "%PUBHEX%"
@@ -72,6 +74,13 @@ End Function
 
 Public Function MB_Title() As String
     MB_Title = %TITLE%
+End Function
+
+' VBA-iin MsgBox ANSI tul kirill "????" bolno (Windows-iin non-Unicode khel kirill bish bol) - MessageBoxW ashiglana.
+' Utga, tovchnuud MsgBox-toi adil (vbYesNo, vbYes, ...).
+Public Function MB_Msg(ByVal t As String, Optional ByVal f As Long = 0, Optional ByVal ttl As String = "") As Long
+    If Len(ttl) = 0 Then ttl = MB_Title()
+    MB_Msg = MessageBoxW(GetActiveWindow(), StrPtr(t), StrPtr(ttl), f)
 End Function
 
 Private Function CC(ByVal s As String, ByVal i As Long) As Long
@@ -551,7 +560,7 @@ Public Sub MB_ShowLocked()
     Dim c As String
     c = Contact()
     If Len(c) > 0 Then c = vbLf & vbLf & c
-    MsgBox MB_StatusText() & vbLf & vbLf & %S_HOWTO% & c, vbExclamation, MB_Title()
+    MB_Msg MB_StatusText() & vbLf & vbLf & %S_HOWTO% & c, vbExclamation, MB_Title()
 End Sub
 
 ' "Litsenz" tovch: sanakh oid (clipboard) tulkhuur baival idevkhjuulne, ugui bol tuluv kharuulna
@@ -561,23 +570,23 @@ Public Sub MB_LicenseDialog()
     If Len(k) > 90 And InStr(k, ".") > 1 And k <> CfgGet("Key") Then
         If VerifyKey(k, nm, ex) Then
             If YmdToDate(ex) < Date Then
-                MsgBox %S_KEYOLD% & " " & ex, vbExclamation, MB_Title()
+                MB_Msg %S_KEYOLD% & " " & ex, vbExclamation, MB_Title()
                 Exit Sub
             End If
-            If MsgBox(%S_FOUND% & vbLf & vbLf & nm & vbLf & ex & " " & %S_UNTIL% & vbLf & vbLf & %S_ACTIVATE%, vbYesNo + vbQuestion, MB_Title()) = vbYes Then
+            If MB_Msg(%S_FOUND% & vbLf & vbLf & nm & vbLf & ex & " " & %S_UNTIL% & vbLf & vbLf & %S_ACTIVATE%, vbYesNo + vbQuestion, MB_Title()) = vbYes Then
                 CfgSet "Key", k
                 MB_Refresh
-                MsgBox %S_DONE% & vbLf & vbLf & MB_StatusText(), vbInformation, MB_Title()
+                MB_Msg %S_DONE% & vbLf & vbLf & MB_StatusText(), vbInformation, MB_Title()
             End If
             Exit Sub
         Else
-            MsgBox %S_BADKEY%, vbExclamation, MB_Title()
+            MB_Msg %S_BADKEY%, vbExclamation, MB_Title()
             Exit Sub
         End If
     End If
     c = Contact()
     If Len(c) > 0 Then c = vbLf & vbLf & c
-    MsgBox MB_StatusText() & vbLf & vbLf & %S_HOWTO% & c & vbLf & vbLf & "v" & MB_VERSION, vbInformation, MB_Title()
+    MB_Msg MB_StatusText() & vbLf & vbLf & %S_HOWTO% & c & vbLf & vbLf & "v" & MB_VERSION, vbInformation, MB_Title()
 End Sub
 
 Public Sub MB_RemoveLicense()
@@ -585,6 +594,68 @@ Public Sub MB_RemoveLicense()
     CfgSet "Key", ""
     MB_Refresh
 End Sub
+
+' ---------------------------------------------------------------- Zuv bichig
+' MongolSpell.exe (suulgagch LOCALAPPDATA\Programs\MongolBichig-d khiine) tsonkhoor aldaatai ugsiig
+' kharuulj, songoson zasvaryg "buruu<TAB>zuv" moroor butsaana.
+Private Function SpellExe() As String
+    SpellExe = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\MongolSpell.exe"
+End Function
+
+Private Sub WriteUtf8(ByVal p As String, ByVal s As String)
+    Dim st As Object
+    Set st = CreateObject("ADODB.Stream")
+    st.Type = 2: st.Charset = "utf-8": st.Open
+    st.WriteText s
+    st.SaveToFile p, 2
+    st.Close
+End Sub
+
+Private Function ReadUtf8(ByVal p As String) As String
+    Dim st As Object
+    Set st = CreateObject("ADODB.Stream")
+    st.Type = 2: st.Charset = "utf-8": st.Open
+    st.LoadFromFile p
+    ReadUtf8 = st.ReadText
+    st.Close
+End Function
+
+' Butsaakh: zasvaryn too (0 = zasvargui), -1 = bolison / aldaa
+Public Function MB_Spell(ByVal txt As String, bad() As String, good() As String) As Long
+    Dim exe As String, fin As String, fout As String, rc As Long, s As String, ln() As String, i As Long, n As Long, p As Long
+    MB_Spell = -1
+    exe = SpellExe()
+    If Len(Dir$(exe)) = 0 Then MB_Msg %S_NOSPELL%, vbExclamation, MB_Title(): Exit Function
+    fin = Environ$("TEMP") & "\mb-spell-in.txt"
+    fout = Environ$("TEMP") & "\mb-spell-out.txt"
+    On Error Resume Next
+    Kill fout
+    On Error GoTo fail
+    WriteUtf8 fin, txt
+    rc = CreateObject("WScript.Shell").Run(Chr$(34) & exe & Chr$(34) & " " & Chr$(34) & fin & Chr$(34) & " " & Chr$(34) & fout & Chr$(34), 1, True)
+    On Error Resume Next
+    Kill fin
+    On Error GoTo fail
+    If rc <> 0 Then Exit Function
+    If Len(Dir$(fout)) = 0 Then Exit Function
+    s = ReadUtf8(fout)
+    Kill fout
+    MB_Spell = 0
+    ln = Split(Replace(s, vbCr, ""), vbLf)
+    If UBound(ln) < 0 Then Exit Function
+    ReDim bad(0 To UBound(ln)): ReDim good(0 To UBound(ln))
+    For i = 0 To UBound(ln)
+        p = InStr(ln(i), vbTab)
+        If p > 1 Then
+            bad(n) = Left$(ln(i), p - 1): good(n) = Mid$(ln(i), p + 1): n = n + 1
+        End If
+    Next i
+    MB_Spell = n
+    Exit Function
+fail:
+    MB_Msg Err.Description, vbExclamation, MB_Title()
+    MB_Spell = -1
+End Function
 '''
 
 WORD = r'''Attribute VB_Name = "MongolBichigWord"
@@ -596,18 +667,63 @@ Public Sub MB_RibbonConvert(control As IRibbonControl)
 End Sub
 
 Public Sub MB_RibbonConvertAll(control As IRibbonControl)
-    If MsgBox(%S_ALLQ%, vbYesNo + vbQuestion, MB_Title()) = vbYes Then ConvertRange ActiveDocument.Content
+    If MB_Msg(%S_ALLQ%, vbYesNo + vbQuestion, MB_Title()) = vbYes Then ConvertRange ActiveDocument.Content
 End Sub
 
 Public Sub MB_RibbonLicense(control As IRibbonControl)
     MB_LicenseDialog
 End Sub
 
+Public Sub MB_RibbonSpell(control As IRibbonControl)
+    MongolZuvBichig
+End Sub
+
+' Kirill tekstiin zuv bichig: songoson (songoogui bol buh) barimt
+Public Sub MongolZuvBichig()
+    Dim r As Range, fr As Range, bad() As String, good() As String, n As Long, i As Long, ur As Object
+    If Documents.Count = 0 Then Exit Sub
+    If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+    If Selection.Type = wdSelectionIP Or Selection.Type = wdNoSelection Then
+        Set r = ActiveDocument.Content
+    Else
+        Set r = Selection.Range
+    End If
+    If Not MB_HasCyr(r.Text) Then MB_Msg %S_NOCYRSP%, vbInformation, MB_Title(): Exit Sub
+    n = MB_Spell(r.Text, bad, good)
+    If n <= 0 Then Exit Sub
+    On Error Resume Next
+    Set ur = Application.UndoRecord
+    ur.StartCustomRecord %S_SPELLUNDO%
+    On Error GoTo 0
+    Application.ScreenUpdating = False
+    For i = 0 To n - 1
+        Set fr = r.Duplicate
+        With fr.Find
+            .ClearFormatting
+            .Replacement.ClearFormatting
+            .Text = bad(i)
+            .Replacement.Text = good(i)
+            .Forward = True
+            .Wrap = wdFindStop
+            .Format = False
+            .MatchCase = True
+            .MatchWholeWord = True
+            .MatchWildcards = False
+            .MatchSoundsLike = False
+            .MatchAllWordForms = False
+            .Execute Replace:=wdReplaceAll
+        End With
+    Next i
+    Application.ScreenUpdating = True
+    If Not ur Is Nothing Then ur.EndCustomRecord
+    Application.StatusBar = %S_SPELLED% & " (" & n & ")"
+End Sub
+
 ' Songoson tekstiig (songoogui bol asuugaad buh barimtyg) khorvuulne
 Public Sub KirillToMongol()
     If Documents.Count = 0 Then Exit Sub
     If Selection.Type = wdSelectionIP Or Selection.Type = wdNoSelection Then
-        If MsgBox(%S_NOSEL%, vbYesNo + vbQuestion, MB_Title()) <> vbYes Then Exit Sub
+        If MB_Msg(%S_NOSEL%, vbYesNo + vbQuestion, MB_Title()) <> vbYes Then Exit Sub
         ConvertRange ActiveDocument.Content
     Else
         ConvertRange Selection.Range
@@ -644,7 +760,7 @@ Private Sub ConvertRange(ByVal r As Range)
     Application.ScreenUpdating = True
     If Not ur Is Nothing Then ur.EndCustomRecord
     If n = 0 Then
-        MsgBox %S_NOCYR%, vbInformation, MB_Title()
+        MB_Msg %S_NOCYR%, vbInformation, MB_Title()
     Else
         Application.StatusBar = %S_CONVERTED% & " (" & n & ")"
     End If
@@ -673,6 +789,85 @@ Public Sub MB_RibbonLicense(control As IRibbonControl)
     Application.CalculateFull
 End Sub
 
+Public Sub MB_RibbonSpell(control As IRibbonControl)
+    MongolZuvBichig
+End Sub
+
+Private Function WCh(ByVal s As String, ByVal i As Long) As Boolean
+    Dim c As Long
+    If i < 1 Or i > Len(s) Then Exit Function
+    c = AscW(Mid$(s, i, 1))
+    WCh = (c >= &H400 And c <= &H4FF) Or (c >= 48 And c <= 57) Or (c >= 65 And c <= 90) Or (c >= 97 And c <= 122)
+End Function
+
+' Bukh ugeer (kirill/latin useg, toonoos tusgaarlagdsan) solino
+Private Function ReplaceWord(ByVal s As String, ByVal a As String, ByVal b As String) As String
+    Dim p As Long, st As Long, o As String, ok As Boolean, e As Long
+    st = 1
+    p = InStr(1, s, a, vbBinaryCompare)
+    Do While p > 0
+        e = p + Len(a)
+        ok = Not WCh(s, p - 1) And Not WCh(s, e)
+        If ok And p > 2 Then
+            If Mid$(s, p - 1, 1) = "-" And WCh(s, p - 2) Then ok = False
+        End If
+        If ok And e < Len(s) Then
+            If Mid$(s, e, 1) = "-" And WCh(s, e + 1) Then ok = False
+        End If
+        If ok Then
+            o = o & Mid$(s, st, p - st) & b
+            st = e
+            p = InStr(st, s, a, vbBinaryCompare)
+        Else
+            p = InStr(p + 1, s, a, vbBinaryCompare)
+        End If
+    Loop
+    ReplaceWord = o & Mid$(s, st)
+End Function
+
+' Songoson nuduudiin (neg nud bol buh khuudasny) kirill tekstiin zuv bichig
+Public Sub MongolZuvBichig()
+    Dim rng As Range, c As Range, parts() As String, k As Long, bad() As String, good() As String
+    Dim n As Long, i As Long, v As String, nv As String, cnt As Long
+    If TypeName(Selection) <> "Range" Then Exit Sub
+    If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+    On Error Resume Next
+    If Selection.Cells.CountLarge = 1 Then
+        Set rng = ActiveSheet.UsedRange.SpecialCells(xlCellTypeConstants, xlTextValues)
+    Else
+        Set rng = Selection.SpecialCells(xlCellTypeConstants, xlTextValues)
+    End If
+    On Error GoTo 0
+    If rng Is Nothing Then MB_Msg %S_NOCYRSP%, vbInformation, MB_Title(): Exit Sub
+    ReDim parts(0 To rng.Cells.CountLarge)
+    For Each c In rng.Cells
+        If VarType(c.Value) = vbString Then
+            If MB_HasCyr(c.Value) Then parts(k) = c.Value: k = k + 1
+        End If
+    Next c
+    If k = 0 Then MB_Msg %S_NOCYRSP%, vbInformation, MB_Title(): Exit Sub
+    ReDim Preserve parts(0 To k - 1)
+    n = MB_Spell(Join(parts, vbLf), bad, good)
+    If n <= 0 Then Exit Sub
+    If Not Warned Then
+        If MB_Msg(%S_NOUNDO%, vbOKCancel + vbInformation, MB_Title()) <> vbOK Then Exit Sub
+        Warned = True
+    End If
+    Application.ScreenUpdating = False
+    For Each c In rng.Cells
+        If Not c.HasFormula And VarType(c.Value) = vbString Then
+            v = c.Value
+            nv = v
+            For i = 0 To n - 1
+                If InStr(1, nv, bad(i), vbBinaryCompare) > 0 Then nv = ReplaceWord(nv, bad(i), good(i))
+            Next i
+            If nv <> v Then c.Value = nv: cnt = cnt + 1
+        End If
+    Next c
+    Application.ScreenUpdating = True
+    Application.StatusBar = %S_SPELLED% & " (" & cnt & ")"
+End Sub
+
 ' Songoson nuduudiin kirill tekstiig khorvuulne (tomyotoi nuded khurekhgui)
 Public Sub MongolConvertCells()
     Dim rng As Range, c As Range, n As Long, v As String
@@ -685,9 +880,9 @@ Public Sub MongolConvertCells()
         Set rng = Selection.SpecialCells(xlCellTypeConstants, xlTextValues)
         On Error GoTo 0
     End If
-    If rng Is Nothing Then MsgBox %S_NOCYR%, vbInformation, MB_Title(): Exit Sub
+    If rng Is Nothing Then MB_Msg %S_NOCYR%, vbInformation, MB_Title(): Exit Sub
     If Not Warned Then
-        If MsgBox(%S_NOUNDO%, vbOKCancel + vbInformation, MB_Title()) <> vbOK Then Exit Sub
+        If MB_Msg(%S_NOUNDO%, vbOKCancel + vbInformation, MB_Title()) <> vbOK Then Exit Sub
         Warned = True
     End If
     Application.ScreenUpdating = False
@@ -703,7 +898,7 @@ Public Sub MongolConvertCells()
     Next c
     Application.ScreenUpdating = True
     If n = 0 Then
-        MsgBox %S_NOCYR%, vbInformation, MB_Title()
+        MB_Msg %S_NOCYR%, vbInformation, MB_Title()
     Else
         Application.StatusBar = %S_CONVERTED% & " (" & n & ")"
     End If
@@ -724,7 +919,11 @@ S = {
     'S_NOCYR': 'Хөрвүүлэх кирилл текст олдсонгүй.',
     'S_CONVERTED': 'Монгол бичигт хөрвүүллээ',
     'S_NEEDLIC': '#ЛИЦЕНЗ',
-    'S_NOUNDO': 'Excel-д макроны өөрчлөлтийг Ctrl+Z-ээр буцаах боломжгүй. Шаардлагатай бол файлаа хадгалаад үргэлжлүүлнэ үү.',
+    'S_NOSPELL': 'Зөв бичгийн шалгагч суугаагүй байна. «Монгол бичиг»-ийн суулгагчийг дахин ажиллуулна уу.',
+    'S_NOCYRSP': 'Шалгах кирилл текст олдсонгүй.',
+    'S_SPELLED': 'Зөв бичгийн засвар хийлээ',
+    'S_SPELLUNDO': 'Зөв бичгийн засвар',
+    'S_NOUNDO':'Excel-д макроны өөрчлөлтийг Ctrl+Z-ээр буцаах боломжгүй. Шаардлагатай бол файлаа хадгалаад үргэлжлүүлнэ үү.',
 }
 
 def fill(t):
@@ -743,6 +942,8 @@ for name, src in (('MongolBichigCore', CORE), ('MongolBichigWord', WORD), ('Mong
     with open(os.path.join(OUT, name + '.bas'), 'w', newline='\r\n', encoding='ascii') as f:
         f.write(fill(src))
 
+BTN_SPELL = '          <button id="mbSpell" label="Зөв бичиг" size="large" imageMso="Spelling" onAction="MB_RibbonSpell" screentip="Кирилл текстийн зөв бичиг" supertip="Сонгосон (сонгоогүй бол бүх) кирилл текстийн алдаатай үгсийг олж, засах санал гаргана. Толь: mn_MN (Hunspell)."/>'
+
 def ribbon(tab, buttons):
     b = '\n'.join(buttons)
     return f'''<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
@@ -751,6 +952,9 @@ def ribbon(tab, buttons):
       <tab idMso="{tab}">
         <group id="mbGroup" label="{P.get('shortName', 'Монгол бичиг')}" image="mbicon">
 {b}
+        </group>
+        <group id="mbSpellGroup" label="Зөв бичиг" imageMso="Spelling">
+{BTN_SPELL}
         </group>
       </tab>
     </tabs>

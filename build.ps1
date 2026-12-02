@@ -9,5 +9,6 @@ try {
   Step '.dotm / .xlam' { py -I build/vbaproj.py }
   Step 'web (manifest)' { node build/build-web.js }
   Step 'installer' { node build/build-installer.js }
+  Step 'spell parity (C# = JS)' { node tools/spellparity.js }
   Step 'web (final)' { node build/build-web.js }
 } finally { Pop-Location }

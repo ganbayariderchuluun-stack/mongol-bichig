@@ -25,6 +25,11 @@ for (const f of fs.readdirSync(path.join(ROOT, 'addin'))) {
 }
 fs.copyFileSync(path.join(ROOT, 'conv.js'), path.join(OUT, 'addin', 'conv.js'));
 fs.copyFileSync(path.join(ROOT, 'license', 'license.js'), path.join(OUT, 'addin', 'license.js'));
+// Зөв бичиг: хөдөлгүүр + mn_MN толь (LPPL 1.3 — өөрчлөхгүй, README/лицензийн хамт)
+fs.copyFileSync(path.join(ROOT, 'spell', 'hunspell.js'), path.join(OUT, 'addin', 'hunspell.js'));
+fs.mkdirSync(path.join(OUT, 'addin', 'dict'), { recursive: true });
+for (const f of ['mn_MN.aff', 'mn_MN.dic', 'README_mn_MN.txt', 'lppl.txt'])
+  fs.copyFileSync(path.join(ROOT, 'third_party', 'mn_MN', f), path.join(OUT, 'addin', 'dict', f));
 const pubKey = JSON.parse(fs.readFileSync(path.join(ROOT, 'license', 'license-pub.json'), 'utf8'));
 fs.writeFileSync(path.join(OUT, 'addin', 'license-pub.js'), 'window.MB_PUB=' + JSON.stringify(pubKey) + ';\n');
 fs.writeFileSync(path.join(OUT, 'addin', 'product.js'), productJs);
@@ -70,7 +75,7 @@ fs.copyFileSync(path.join(OUT, 'manifest.xml'), path.join(OUT, 'download', 'Mong
 const page = fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8')
   .replace(/{{(\w+)}}/g, (m, k) => html(k in productPublic ? productPublic[k] : (P[k] ?? '')));
 fs.writeFileSync(path.join(OUT, 'index.html'), page);
-fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n/addin/*\n  Cache-Control: no-cache\n/manifest.xml\n  Cache-Control: no-cache\n');
+fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n/addin/*\n  Cache-Control: no-cache\n/addin/dict/*\n  ! Cache-Control\n  Cache-Control: public, max-age=604800\n/manifest.xml\n  Cache-Control: no-cache\n');
 
 // Суулгагч бэлэн бол татах хавтсанд хуулна
 const setup = path.join(ROOT, 'dist', 'MongolBichig-Setup.exe');

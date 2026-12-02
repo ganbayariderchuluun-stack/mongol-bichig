@@ -8,7 +8,22 @@
   <h1>Монгол бичиг хөрвүүлэгч</h1>
   <span class="badge" id="badge">…</span>
 </header>
+<nav class="tabs" role="tablist">
+  <button role="tab" class="tab" id="tabConv" aria-selected="true" aria-controls="paneConv">Хөрвүүлэх</button>
+  <button role="tab" class="tab" id="tabSpell" aria-selected="false" aria-controls="paneSpell">Зөв бичиг</button>
+</nav>
 <main>
+  <div id="paneSpell" role="tabpanel" aria-labelledby="tabSpell" class="pane" hidden>
+    <section class="needs-lic">
+      <h2>Кирилл текстийн зөв бичиг</h2>
+      <p class="note" id="spNote">Шалгах текстээ сонгоно уу. Сонгоогүй бол бүх баримтыг шалгана.</p>
+      <div class="row"><button class="pri" id="spCheck">Шалгах</button><button id="spApply" hidden>Засварыг хэрэглэх</button></div>
+      <p class="note" id="spStatus" aria-live="polite"></p>
+      <ul id="spList"></ul>
+    </section>
+    <p class="note small">Толь: mn_MN (Hunspell), LPPL 1.3 лицензтэй. Нэмсэн үг энэ компьютерт хадгалагдана.</p>
+  </div>
+  <div id="paneConv" role="tabpanel" aria-labelledby="tabConv" class="pane">
   <section class="needs-lic">
     <h2>Сонгосон текстийг хөрвүүлэх</h2>
     <p class="note" id="hostNote">Баримтаасаа кирилл текст сонгоод доорх товчийг дарна уу.</p>
@@ -25,10 +40,11 @@
     <p class="note">Шар өнгөтэй үгийг дүрмээр таамагласан тул шалгана уу.</p>
     <div class="row"><button class="pri" id="ins">Баримтад оруулах</button><button id="copy">Хуулах</button></div>
   </section>
+  </div>
 
   <div id="msg" role="status"></div>
 
-  <section>
+  <section class="for-conv">
     <details>
       <summary>Өөрийн үгийн сан</summary>
       <p class="note">Мөр бүрт <b>кирилл = монгол</b> гэж бичнэ. Энэ компьютерт хадгалагдана.</p>
@@ -52,5 +68,7 @@
 <script src="license-pub.js"></script>
 <script src="license.js"></script>
 <script src="app.js"></script>
+<script src="hunspell.js"></script>
+<script src="spell.js"></script>
 <script src="taskpane.js"></script>
 </body></html>

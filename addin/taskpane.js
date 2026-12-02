@@ -14,8 +14,8 @@ async function refreshLicense() {
   document.body.classList.toggle('locked', !st.canUse);
   $('licActions').hidden = !(st.state === 'licensed' || st.state === 'expired');
   $('keyForm').hidden = st.state === 'licensed';
-  buy.hidden = st.state === 'licensed';
   buy.textContent = [P.priceYear && 'Жилийн лиценз: ' + P.priceYear, P.contactPhone && 'Утас: ' + P.contactPhone, P.contactEmail && 'Имэйл: ' + P.contactEmail].filter(Boolean).join(' · ');
+  buy.hidden = st.state === 'licensed' || !buy.textContent;
   if (st.state === 'licensed') {
     badge.textContent = 'Лицензтэй';
     badge.className = 'badge ok';
@@ -57,8 +57,104 @@ async function run(whole) {
   }
 }
 
+// ---------------------------------------------------------------- Табууд
+function showTab(spell) {
+  $('tabConv').setAttribute('aria-selected', String(!spell));
+  $('tabSpell').setAttribute('aria-selected', String(spell));
+  $('paneConv').hidden = spell;
+  $('paneSpell').hidden = !spell;
+  document.body.classList.toggle('spell-on', spell);
+  say('');
+  if (spell) MBSpell.warm().catch(() => {}); // толийг урьдчилан ачаална
+}
+
+// ---------------------------------------------------------------- Зөв бичиг
+let spTarget = null, spItems = [];
+
+function renderSpell() {
+  const ul = $('spList');
+  ul.innerHTML = '';
+  spItems.forEach(it => {
+    const li = document.createElement('li');
+    li.className = 'sp' + (it.fix ? ' done' : '') + (it.skip ? ' skip' : '');
+    li.innerHTML =
+      '<div class="sp-head"><span class="sp-word">' + esc(it.word) + '</span>' +
+      (it.count > 1 ? '<span class="sp-cnt">×' + it.count + '</span>' : '') +
+      (it.fix ? '<span class="sp-fix">→ ' + esc(it.fix) + '</span>' : '') + '</div>' +
+      '<div class="sp-ctx">' + esc(it.ctx[0]) + '<mark>' + esc(it.ctx[1]) + '</mark>' + esc(it.ctx[2]) + '</div>' +
+      '<div class="sp-sugg">' + (it.sugg.length ? it.sugg.map(s => '<button data-s="' + esc(s) + '"' + (it.fix === s ? ' class="on"' : '') + '>' + esc(s) + '</button>').join('') : '<span class="note">Санал олдсонгүй — доор зөвийг нь бичнэ үү.</span>') + '</div>' +
+      '<div class="sp-act"><input type="text" placeholder="Өөр үг…" value="' + esc(it.custom || '') + '"><button data-a="ok">Солих</button><button data-a="skip">' + (it.skip ? 'Буцаах' : 'Алгасах') + '</button><button data-a="add" title="Энэ үгийг зөв гэж тэмдэглэж, дахин алдаа гэж харуулахгүй">Толинд нэмэх</button></div>';
+    li.querySelector('.sp-sugg').onclick = e => {
+      const s = e.target.dataset && e.target.dataset.s;
+      if (s === undefined) return;
+      it.fix = it.fix === s ? null : s; it.skip = false;
+      renderSpell();
+    };
+    const inp = li.querySelector('input');
+    const custom = () => { const v = inp.value.trim(); if (v && v !== it.word) { it.fix = v; it.custom = v; it.skip = false; renderSpell(); } };
+    inp.onkeydown = e => { if (e.key === 'Enter') custom(); };
+    li.querySelector('[data-a=ok]').onclick = custom;
+    li.querySelector('[data-a=skip]').onclick = () => { it.skip = !it.skip; it.fix = null; renderSpell(); };
+    li.querySelector('[data-a=add]').onclick = async () => {
+      try { await MBSpell.addUserWord(it.word); } catch (e) { return say('Алдаа: ' + (e.message || e), 'bad'); }
+      spItems = spItems.filter(x => x !== it);
+      renderSpell();
+      say('«' + it.word + '» толинд нэмэгдлээ.', 'ok');
+    };
+    ul.appendChild(li);
+  });
+  const n = spItems.filter(x => x.fix).length;
+  $('spApply').hidden = !spItems.length;
+  $('spApply').disabled = !n;
+  $('spApply').textContent = n ? 'Засварыг хэрэглэх (' + n + ')' : 'Засварыг хэрэглэх';
+}
+
+async function spellCheck() {
+  const st = await MBLicense.status();
+  if (!st.canUse) { await refreshLicense(); return say('Лиценз шаардлагатай.', 'bad'); }
+  say('');
+  $('spCheck').disabled = true;
+  $('spStatus').textContent = 'Шалгаж байна… (анх удаа толь ачаалахад хэдэн секунд болно)';
+  try {
+    const t = await MBSpell.readTarget();
+    if (t.tooBig) { $('spStatus').textContent = 'Сонголт хэтэрхий том (200 000 нүднээс их).'; return; }
+    if (!t.texts.some(x => /[А-Яа-яЁёӨөҮү]/.test(x))) { spItems = []; renderSpell(); $('spStatus').textContent = 'Шалгах кирилл текст олдсонгүй.'; return; }
+    const { list, total } = await MBSpell.findErrors(t.texts);
+    spTarget = t; spItems = list;
+    renderSpell();
+    $('spStatus').textContent = total
+      ? 'Алдаатай байж болох ' + total + ' үг' + (total > list.length ? ' (эхний ' + list.length + '-г харууллаа)' : '') + '. Зөв хувилбарыг сонгоод «Засварыг хэрэглэх» дарна уу.'
+      : 'Зөв бичгийн алдаа олдсонгүй.';
+  } catch (e) {
+    $('spStatus').textContent = 'Алдаа: ' + (e.message || e);
+  } finally {
+    $('spCheck').disabled = false;
+  }
+}
+
+async function spellApply() {
+  const pairs = spItems.filter(x => x.fix).map(x => [x.word, x.fix]);
+  if (!pairs.length || !spTarget) return;
+  $('spApply').disabled = true;
+  try {
+    const n = await MBSpell.apply(spTarget, pairs);
+    spItems = spItems.filter(x => !x.fix);
+    renderSpell();
+    const xl = Office.context.host === Office.HostType.Excel;
+    say(n + (xl ? ' нүдэнд' : ' газар') + ' засварлалаа.' + (xl ? '' : ' Буцаах бол Ctrl+Z.'), 'ok');
+  } catch (e) {
+    say('Алдаа: ' + (e.message || e), 'bad');
+    renderSpell();
+  }
+}
+
 Office.onReady(async info => {
   const isWord = info.host === Office.HostType.Word;
+  $('tabConv').onclick = () => showTab(false);
+  $('tabSpell').onclick = () => showTab(true);
+  $('spCheck').onclick = spellCheck;
+  $('spApply').onclick = spellApply;
+  if (!isWord) $('spNote').textContent = 'Шалгах нүднүүдээ сонгоно уу. Нэг нүд сонгосон бол бүх хуудсыг шалгана.';
   $('convAll').hidden = !isWord;
   if (!isWord) $('hostNote').textContent = 'Кирилл текст бүхий нүднүүдээ сонгоод доорх товчийг дарна уу. Томьёотой нүдэнд хүрэхгүй.';
   if (!isWord) $('ins').textContent = 'Идэвхтэй нүдэнд оруулах';

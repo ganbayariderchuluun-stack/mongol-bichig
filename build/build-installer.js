@@ -28,11 +28,34 @@ const help = fs.readFileSync(path.join(ROOT, 'installer', 'help.html'), 'utf8')
   .replace(/{{(\w+)}}/g, (m, k) => html(P[k] ?? ''));
 fs.writeFileSync(path.join(GEN, 'help.html'), help, 'utf8');
 
+fs.writeFileSync(path.join(GEN, 'SpellProduct.g.cs'), `static partial class SpellProduct { public const string Version = ${cs(P.version)}; }\n`, 'utf8');
+
 const need = [path.join(DIST, 'office', 'MongolBichig.dotm'), path.join(DIST, 'office', 'MongolBichig.xlam'), path.join(DIST, 'web', 'manifest.xml')];
 for (const f of need) if (!fs.existsSync(f)) { console.error('Алга: ' + f); process.exit(1); }
 
 const csc = ['Framework64', 'Framework'].map(d => path.join(process.env.WINDIR, 'Microsoft.NET', d, 'v4.0.30319', 'csc.exe')).find(fs.existsSync);
 if (!csc) { console.error('csc.exe (.NET Framework 4) олдсонгүй'); process.exit(1); }
+// Зөв бичгийн туслах програм
+const spellExe = path.join(GEN, 'MongolSpell.exe');
+execFileSync(csc, [
+  '/nologo', '/target:winexe', '/optimize+', '/codepage:65001', '/platform:anycpu',
+  '/out:' + spellExe,
+  '/win32icon:' + path.join(ROOT, 'assets', 'app.ico'),
+  '/win32manifest:' + path.join(ROOT, 'installer', 'app.manifest'),
+  '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Core.dll',
+  path.join(ROOT, 'spell', 'MongolSpell.cs'), path.join(GEN, 'SpellProduct.g.cs'),
+], { stdio: 'inherit' });
+
+// mn_MN толь: өөрчлөлтгүй, суулгагчид зөвхөн шахаж (gzip) шингээнэ — суулгахад яг эх файл нь гарна
+const zlib = require('zlib');
+const MN = path.join(ROOT, 'third_party', 'mn_MN');
+const dictRes = [];
+for (const f of ['mn_MN.aff', 'mn_MN.dic', 'README_mn_MN.txt', 'lppl.txt']) {
+  const gz = path.join(GEN, f + '.gz');
+  fs.writeFileSync(gz, zlib.gzipSync(fs.readFileSync(path.join(MN, f)), { level: 9 }));
+  dictRes.push(gz);
+}
+
 const out = path.join(DIST, 'MongolBichig-Setup.exe');
 const res = (f, name) => '/resource:' + f + ',' + name;
 execFileSync(csc, [
@@ -43,6 +66,7 @@ execFileSync(csc, [
   '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:Microsoft.CSharp.dll', '/r:System.Core.dll',
   res(need[0], 'MongolBichig.dotm'), res(need[1], 'MongolBichig.xlam'), res(need[2], 'manifest.xml'),
   res(path.join(GEN, 'help.html'), 'help.html'), res(path.join(ROOT, 'assets', 'app.ico'), 'app.ico'),
+  res(spellExe, 'MongolSpell.exe'), ...dictRes.map(f => res(f, 'dict/' + path.basename(f))),
   path.join(ROOT, 'installer', 'Setup.cs'), path.join(GEN, 'Product.g.cs'),
 ], { stdio: 'inherit' });
 console.log('Суулгагч: ' + out + ' (' + Math.round(fs.statSync(out).size / 1024) + ' KB)');
