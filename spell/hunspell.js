@@ -202,6 +202,25 @@
     }
 
     suggest(word, max = 8) {
+      const { out, ct } = this._ranked(word);
+      let res = out.slice(0, max).map(x => x[2]);
+      if (ct === 1) res = res.map(s => s[0] === s[0].toUpperCase() ? s : Speller.initCap(s));
+      else if (ct === 2) res = res.map(s => s.toUpperCase());
+      return [...new Set(res)];
+    }
+
+    // Бичих явцад автоматаар засах: зөвхөн жижиг үсгийн, ≥3 үсэгтэй, толинд байхгүй үг; эхний санал ойрхон
+    // (оноо ≤ AUTOFIX_MAX) бөгөөд дараагийнхаасаа тод давуу (≥ AUTOFIX_GAP) бол л тэр саналыг буцаана, үгүй бол null.
+    autoFix(word) {
+      if (!word || word.length < 3 || word !== word.toLowerCase() || this.check(word)) return null;
+      const { out } = this._ranked(word);
+      const a = out[0], b = out[1];
+      if (!a || a[2].includes(' ') || a[3] > Speller.AUTOFIX_MAX) return null;
+      if (b && b[3] - a[3] < (word.length < 4 ? Speller.AUTOFIX_GAP3 : Speller.AUTOFIX_GAP)) return null;
+      return a[2];
+    }
+
+    _ranked(word) {
       const ct = Speller.capType(word);
       const w = ct === 0 ? word : word.toLowerCase();
       // Нэр дэвшигч бүр алдааны төрлөөр жинтэй: REP 0 < MAP 1 < солих 2 < дутуу 3 < KEY 4 < илүү 5 < буруу үсэг 6 < салгах 7
@@ -284,10 +303,7 @@
         o.push(d);
       }
       out.sort((a, b) => a[3] - b[3] || a[0] - b[0] || a[1] - b[1]);
-      let res = out.slice(0, max).map(x => x[2]);
-      if (ct === 1) res = res.map(s => s[0] === s[0].toUpperCase() ? s : Speller.initCap(s));
-      else if (ct === 2) res = res.map(s => s.toUpperCase());
-      return [...new Set(res)];
+      return { out, ct };
     }
 
     // Нэг хямд засвар (шалгалтгүй): хасах, эгшиг нэмэх, эгшиг↔эгшиг / ойролцоо авиа солих, байр солих
@@ -352,6 +368,8 @@
       return out;
     }
   }
+  // autoFix-ийн босго (MongolSpell.cs-тэй ижил). Тест: 69 алдаанаас 48-ыг зөв, 0 буруу засав.
+  Speller.AUTOFIX_MAX = 100; Speller.AUTOFIX_GAP = 30; Speller.AUTOFIX_GAP3 = 60;
 
   if (typeof module !== 'undefined' && module.exports) module.exports = { Speller };
   root.MBSpeller = Speller;

@@ -1088,6 +1088,43 @@ Private Function MB_UlOn() As Boolean
     MB_UlOn = (Len(Dir$(MB_UlFlag())) = 0)
 End Function
 
+' Bichikh yavtsad zasakh (ajiglagch neg ug duusakhad itgeltei sanalaar solino). Untraakh: autofix-off.txt
+Private Function MB_AfFlag() As String
+    MB_AfFlag = Environ$("APPDATA") & "\MongolBichig\autofix-off.txt"
+End Function
+
+Private Function MB_AfOn() As Boolean
+    MB_AfOn = (Len(Dir$(MB_AfFlag())) = 0)
+End Function
+
+Private Sub MB_FlagWrite(ByVal p As String)
+    Dim dirp As String, f As Integer
+    On Error Resume Next
+    dirp = Environ$("APPDATA") & "\MongolBichig"
+    If Len(Dir$(dirp, vbDirectory)) = 0 Then MkDir dirp
+    f = FreeFile
+    Open p For Output As #f
+    Print #f, "off"
+    Close #f
+End Sub
+
+Public Sub MB_AutoFixPressed(control As IRibbonControl, ByRef returnedVal)
+    returnedVal = MB_AfOn()
+End Sub
+
+Public Sub MB_RibbonAutoFix(control As IRibbonControl, pressed As Boolean)
+    On Error Resume Next
+    If pressed Then
+        If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+        Kill MB_AfFlag()
+        MongolDoogurZurahEkhluulekh
+        Application.StatusBar = %S_AF_ON%
+    Else
+        MB_FlagWrite MB_AfFlag()
+        Application.StatusBar = %S_AF_OFF%
+    End If
+End Sub
+
 ' Word ekhlekhed: tuuz achaalagdakhad (barimt neegdsenees ~15 sek-iin daraa). AutoExec ekhlel delgetstei Word-d duudagdakhgui.
 Public Sub MB_RibbonLoad(ribbon As IRibbonUI)
     MongolDoogurZurahEkhluulekh
@@ -1100,7 +1137,7 @@ End Sub
 Public Sub MongolDoogurZurahEkhluulekh()
     Dim exe As String
     On Error Resume Next
-    If Not MB_UlOn() Then Exit Sub
+    If Not MB_UlOn() And Not MB_AfOn() Then Exit Sub
     If Not MB_CanUse() Then Exit Sub
     exe = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\MongolSpell.exe"
     If Len(Dir$(exe)) = 0 Then Exit Sub
@@ -1120,12 +1157,7 @@ Public Sub MB_RibbonUnderline(control As IRibbonControl, pressed As Boolean)
         MongolDoogurZurahEkhluulekh
         Application.StatusBar = %S_UL_ON%
     Else
-        dirp = Environ$("APPDATA") & "\MongolBichig"
-        If Len(Dir$(dirp, vbDirectory)) = 0 Then MkDir dirp
-        f = FreeFile
-        Open MB_UlFlag() For Output As #f
-        Print #f, "off"
-        Close #f
+        MB_FlagWrite MB_UlFlag()
         Application.StatusBar = %S_UL_OFF%
     End If
 End Sub
@@ -1671,6 +1703,8 @@ S = {
     'S_AC_LEARNED': 'автомат засварт нэмэв',
     'S_UL_ON': 'Бичих явцад алдаатай үгийн доогуур улаанаар зурна.',
     'S_UL_OFF': 'Доогуур зурахыг унтраалаа.',
+    'S_AF_ON': 'Бичих явцад засна: алдаатай үгийн ард зай/цэг дарахад тод зөв хувилбартай бол өөрөө солигдоно (Ctrl+Z буцаана, буцаасан үгийг дахин засахгүй).',
+    'S_AF_OFF': 'Бичих явцад засахыг унтраалаа.',
     'S_SUG_ADDED': 'Толинд нэмлээ:',
     'S_VERT_ON': 'Босоо: мөр зүүнээс баруун тийш (монгол бичгийн журмаар).',
     'S_VERT_OFF': 'Хэвтээ болголоо.',
@@ -1700,6 +1734,8 @@ for name, src in (('MongolBichigCore', CORE), ('MongolBichigWord', WORD), ('Mong
 
 BTN_SPELL = '          <button id="mbSpell" label="Зөв бичиг" size="large" imageMso="Spelling" onAction="MB_RibbonSpell" screentip="Кирилл текстийн зөв бичиг" supertip="Сонгосон (сонгоогүй бол бүх) кирилл текстийн алдаатай үгсийг олж, засах санал гаргана. Толь: mn_MN (Hunspell)."/>' + '\n' + \
     '          <button id="mbAutoCorrect" label="Автомат засвар" size="normal" imageMso="AutoCorrect" onAction="MB_RibbonAutoCorrect" screentip="Бичих явцад автоматаар засах" supertip="Түгээмэл алдааны жагсаалтыг Office-ийн автомат засварт (AutoCorrect) нэмэх эсвэл хасах. Нэмсний дараа алдаатай үг бичээд зай дарахад өөрөө засагдана."/>'
+
+BTN_AUTOFIX = '          <toggleButton id="mbAutoFix" label="Бичих явцад засах" size="normal" imageMso="ReviewAcceptChange" getPressed="MB_AutoFixPressed" onAction="MB_RibbonAutoFix" screentip="Бичих явцад алдааг өөрөө засах" supertip="Кирилл үг бичээд зай, цэг дарахад алдаатай бөгөөд зөв хувилбар нь тодорхой байвал өөрөө солигдоно (жагсаалтаас үл хамааран бүх үгэнд). Ctrl+Z дарвал буцаж, тэр үгийг толинд нэмээд дахин засахгүй. Том үсгээр эхэлсэн үг (нэр) болон эргэлзээтэй үгэнд хүрэхгүй."/>'
 
 BTN_UNDERLINE = '          <toggleButton id="mbUnderline" label="Доогуур зурах" size="normal" imageMso="Underline" getPressed="MB_UnderlinePressed" onAction="MB_RibbonUnderline" screentip="Бичих явцад алдааг доогуур зурах" supertip="Кирилл текстийн алдаатай үгийн доогуур улаан долгион зурна (Word-ын зөв бичгийн шалгагч шиг). Баримтад юу ч нэмэгдэхгүй — хэвлэх, хадгалахад харагдахгүй."/>'
 
@@ -1743,7 +1779,7 @@ BTN_VERT = '          <button id="mbVertical" label="Босоо" size="large" im
 BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="large" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах. Түлхүүрээ хуулаад (Ctrl+C) дарахад идэвхжинэ."/>'
 
 open(os.path.join(OUT, 'customUI-word.xml'), 'w', encoding='utf-8').write(
-    ribbon([BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_VERT, BTN_ALL], BTN_SPELL + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"', ctx_menus()))
+    ribbon([BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_VERT, BTN_ALL], BTN_SPELL + '\n' + BTN_AUTOFIX + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"', ctx_menus()))
 open(os.path.join(OUT, 'customUI-excel.xml'), 'w', encoding='utf-8').write(
     ribbon([BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)']))
 

@@ -32,12 +32,16 @@ execFileSync(exe, ['/batch', fin, fout], { stdio: 'inherit' });
 console.log('C# /batch', list.length, 'үг:', Date.now() - t, 'ms (толь ачаалал орсон)');
 const cs = fs.readFileSync(fout, 'utf8').split('\n').filter(Boolean).map(l => l.split('\t'));
 let diff = 0, bad = 0;
-for (const [w, ok, sg] of cs) {
+let fixes = 0;
+for (const [w, ok, sg, af] of cs) {
   const jok = sp.check(w);
   const jsg = jok ? '' : sp.suggest(w).join('|');
+  const jaf = sp.autoFix(w) || '';
   if (!jok) bad++;
-  if ((ok === '1') !== jok || (sg || '') !== jsg) { if (++diff < 15) console.log('ЗӨРҮҮ', w, 'C#', ok, sg, '| JS', jok, jsg); }
+  if (jaf) fixes++;
+  if ((ok === '1') !== jok || (sg || '') !== jsg || (af || '') !== jaf) { if (++diff < 15) console.log('ЗӨРҮҮ', w, 'C#', ok, sg, af, '| JS', jok, jsg, jaf); }
 }
+console.log('автомат засвар (autoFix) гаргасан', fixes);
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('шалгасан', cs.length, '; буруу гэж танисан', bad, '; зөрүү', diff);
 process.exit(diff || cs.length !== list.length ? 1 : 0);

@@ -285,7 +285,31 @@ class Speller
 
     public List<string> Suggest(string word, int max = 8)
     {
-        int ct = CapType(word);
+        int ct;
+        var ranked = Ranked(word, out ct);
+        var res = ranked.Take(max).Select(x => x.Item2).ToList();
+        if (ct == 1) res = res.Select(s => s[0].ToString() == Up(s[0].ToString()) ? s : InitCap(s)).ToList();
+        else if (ct == 2) res = res.Select(Up).ToList();
+        return res.Distinct().ToList();
+    }
+
+    // Бичих явцад автоматаар засах (hunspell.js autoFix-тэй ижил): зөвхөн жижиг үсгийн, ≥3 үсэгтэй, толинд
+    // байхгүй үг; эхний санал ойрхон бөгөөд дараагийнхаасаа тод давуу бол л буцаана, үгүй бол null.
+    public const int AUTOFIX_MAX = 100, AUTOFIX_GAP = 30, AUTOFIX_GAP3 = 60;
+    public string AutoFix(string word)
+    {
+        if (string.IsNullOrEmpty(word) || word.Length < 3 || word != Lo(word) || Check(word)) return null;
+        int ct;
+        var o = Ranked(word, out ct);
+        if (o.Count == 0 || o[0].Item2.Contains(" ") || o[0].Item1 > AUTOFIX_MAX) return null;
+        if (o.Count > 1 && o[1].Item1 - o[0].Item1 < (word.Length < 4 ? AUTOFIX_GAP3 : AUTOFIX_GAP)) return null;
+        return o[0].Item2;
+    }
+
+    // Нэр дэвшигчид (оноо, үг) эрэмбээрээ
+    List<Tuple<int, string>> Ranked(string word, out int ct)
+    {
+        ct = CapType(word);
         string w = ct == 0 ? word : Lo(word);
         var outl = new List<Tuple<int, int, string>>();
         var seen = new HashSet<string>(StringComparer.Ordinal) { w };
@@ -362,10 +386,7 @@ class Speller
             if (COMMON.Contains(o.Item3)) d -= 40;
             return Tuple.Create(d, o);
         }).ToList();
-        var res = scored.OrderBy(x => x.Item1).ThenBy(x => x.Item2.Item1).ThenBy(x => x.Item2.Item2).Take(max).Select(x => x.Item2.Item3).ToList();
-        if (ct == 1) res = res.Select(s => s[0].ToString() == Up(s[0].ToString()) ? s : InitCap(s)).ToList();
-        else if (ct == 2) res = res.Select(Up).ToList();
-        return res.Distinct().ToList();
+        return scored.OrderBy(x => x.Item1).ThenBy(x => x.Item2.Item1).ThenBy(x => x.Item2.Item2).Select(x => Tuple.Create(x.Item1, x.Item2.Item3)).ToList();
     }
 
     // Нэг хямд засвар (шалгалтгүй): хасах, эгшиг нэмэх, эгшиг↔эгшиг / ойролцоо авиа солих, байр солих
@@ -491,7 +512,7 @@ static class Program
                 {
                     if (l.Length == 0) continue;
                     bool ok = sp.Check(l);
-                    sb.Append(l).Append('\t').Append(ok ? "1" : "0").Append('\t').Append(ok ? "" : string.Join("|", sp.Suggest(l))).Append('\n');
+                    sb.Append(l).Append('\t').Append(ok ? "1" : "0").Append('\t').Append(ok ? "" : string.Join("|", sp.Suggest(l))).Append('\t').Append(sp.AutoFix(l) ?? "").Append('\n');
                 }
                 File.WriteAllText(args[2], sb.ToString(), new UTF8Encoding(false));
                 return 0;
@@ -548,6 +569,13 @@ static class Underline
     public struct RECT { public int L, T, R, B; }
 
     public static string OffFlag { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"MongolBichig\underline-off.txt"); } }
+    public static string AfOffFlag { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"MongolBichig\autofix-off.txt"); } }
+
+    // Бичих явцад засах: курсор үгийн төгсгөлд байсан (бичиж байсан) үгийн ард зай/цэг гарвал, AutoFix итгэлтэй
+    // санал өгвөл солино. Хэрэглэгч Ctrl+Z-ээр буцаавал тэр үгийг толинд нэмж дахин засахгүй.
+    static int lastC = -1, lastDocEnd, fixA = -1, fixTicks;
+    static string fixFrom;
+    static readonly HashSet<string> noFix = new HashSet<string>(StringComparer.Ordinal);
 
     static Speller sp;
     static readonly Dictionary<string, bool> cache = new Dictionary<string, bool>();
@@ -619,7 +647,9 @@ static class Underline
     static void Tick()
     {
         word.Refresh();
-        if (word.HasExited || File.Exists(OffFlag)) { Application.Exit(); return; }
+        bool ulOn = !File.Exists(OffFlag), afOn = !File.Exists(AfOffFlag);
+        if (word.HasExited || (!ulOn && !afOn)) { Application.Exit(); return; }
+        if (!ulOn) Hide();
         ReloadUserDict();
         var fg = GetForegroundWindow();
         if (IsWordTop(fg)) target = fg;
@@ -641,9 +671,69 @@ static class Underline
                 if (hr != 0 || o == null) { Dbg("AccessibleObjectFromWindow hr=" + hr); Hide(); return; }
                 winCached = o; wwgCached = wwg;
             }
-            Scan(winCached, rc);
+            if (afOn) AutoFixTick(winCached);
+            if (ulOn) Scan(winCached, rc);
         }
         catch (Exception ex) { Dbg("scan: " + ex.GetType().Name + " " + ex.Message); winCached = null; }   // Word завгүй (RPC_E_CALL_REJECTED г.м.) — дараагийн удаа
+    }
+
+    static void AutoFixTick(dynamic win)
+    {
+        dynamic sel = win.Selection;
+        if ((int)sel.StoryType != 1) { lastC = -1; return; }
+        int c = (int)sel.Start;
+        if ((int)sel.End != c) { lastC = -1; return; }
+        dynamic doc = win.Document;
+        if (fixA >= 0)
+        {
+            // засвар хийсний дараа ~10 сек: тэр байранд хуучин үг буцаж ирвэл (Ctrl+Z) — хэрэглэгч тэр үгийг хүсэж байна
+            if (++fixTicks > 25) fixA = -1;
+            else
+            {
+                string now = (string)doc.Range(fixA, fixA + fixFrom.Length).Text;
+                if (now == fixFrom)
+                {
+                    noFix.Add(fixFrom); sp.AddWord(fixFrom); cache.Clear(); lastKey = null;
+                    try { Program.SaveUserWord(fixFrom); userDictTime = File.GetLastWriteTimeUtc(Program.UserDictPath); } catch { }
+                    Dbg("autofix undone: " + fixFrom);
+                    fixA = -1;
+                }
+            }
+        }
+        int de = (int)doc.Content.End;
+        int pc = lastC, pd = lastDocEnd;
+        lastC = c; lastDocEnd = de;
+        // зөвхөн бичсэн текст: курсорын урагшлалт = баримтын уртын өсөлт (сумаар явах, дарах, буулгахыг алгасна)
+        if (pc < 0 || c <= pc || c - pc > 40 || de - pd != c - pc) return;
+        int s0 = Math.Max(0, pc - 60);
+        string t = (string)doc.Range(s0, c).Text ?? "";
+        if (t.Length != c - s0) return;   // талбар г.м. — байрлал зөрнө
+        var toks = Speller.Tokenize(t);
+        bool any = false;
+        // энэ хугацаанд дууссан үгс (төгсгөл нь өмнөх курсороос хойш, ард нь тусгаарлагч) — сүүлээс нь, байрлал хөдлөхгүй
+        for (int i = toks.Count - 1; i >= 0; i--)
+        {
+            var k = toks[i];
+            if (s0 + k.End >= c || s0 + k.End < pc) continue;
+            char d = t[k.End];
+            if (char.IsLetterOrDigit(d) || d == '-') continue;
+            if (TryFix(doc, s0 + k.Start, k.Word)) any = true;
+        }
+        if (any) { lastC = (int)win.Selection.Start; lastDocEnd = (int)doc.Content.End; }
+    }
+
+    static bool TryFix(dynamic doc, int a, string w)
+    {
+        if (noFix.Contains(w) || Correct(w)) return false;
+        string f = sp.AutoFix(w);
+        if (f == null) return false;
+        dynamic r = doc.Range(a, a + w.Length);
+        if ((string)r.Text != w) return false;
+        r.Text = f;
+        fixA = a; fixFrom = w; fixTicks = 0; lastKey = null;
+        Dbg("autofix " + w + " -> " + f);
+        if (LogPath != null) try { File.AppendAllText(LogPath + ".fix", w + "\t" + f + "\n", new UTF8Encoding(false)); } catch { }
+        return true;
     }
 
     static dynamic PointRange(dynamic win, int x, int y)
