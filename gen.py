@@ -1170,19 +1170,94 @@ Private Sub MB_OrientSet(ByVal r As Range, ByVal v As Long, ByVal onlyRl As Bool
     End If
 End Sub
 
-' Tuuz: "Bosoo khuudas" - songoltyn khesgiig (khusnegtiin nud / tekst khairtsag) bosoo <-> khevtee
+' Songoson tekstiig (undsen bichvert) inline bosoo (tbLrV) tekst khairtsagt zoono - khuudas, busad mor khevtee khevendee.
+' Word khairtsgiig dogol moriin ekhend bekhelne: ekhleed inline bolgoj, daraa ni tekstiig khuulna (ugui bol
+' "You can't put drawing objects into a text box" tsonkh garna). Dogol moriin dund bol khairtsgiig songoltyn bairand zoono.
+Private Function MB_VertBox(ByVal r As Range) As Boolean
+    Dim d As Document, s As Long, e As Long, ps As Long, shp As Shape, rr As Range, h As Single, L As Single, fs As Single, sc As Boolean
+    sc = Options.SmartCutPaste
+    On Error GoTo done
+    Set d = r.Document
+    s = r.Start: e = r.End
+    Do While e > s
+        If d.Range(e - 1, e).Text = vbCr Then e = e - 1 Else Exit Do
+    Loop
+    If e <= s Then Exit Function
+    Set rr = d.Range(s, e)
+    If rr.ShapeRange.Count > 0 Then Exit Function
+    fs = rr.Font.Size
+    If fs <= 0 Or fs > 400 Then fs = 12
+    With r.Sections(1).PageSetup
+        h = .PageHeight - .TopMargin - .BottomMargin - 2 * fs
+    End With
+    L = Len(rr.Text) * fs * 0.32 + 2 * fs
+    If L < h Then h = L
+    If h < 3 * fs Then h = 3 * fs
+    ps = rr.Paragraphs(1).Range.Start
+    Set shp = d.Shapes.AddTextbox(1, 0, 0, 2 * fs, h, d.Range(ps, ps))
+    shp.WrapFormat.Type = 7
+    Set rr = d.Range(s + 1, e + 1)
+    shp.TextFrame.TextRange.FormattedText = rr.FormattedText
+    shp.TextFrame.TextRange.Orientation = 5
+    shp.Line.Visible = 0
+    shp.Fill.Visible = 0
+    With shp.TextFrame
+        .MarginLeft = 2: .MarginRight = 2: .MarginTop = 2: .MarginBottom = 2
+        .AutoSize = True
+    End With
+    Options.SmartCutPaste = False
+    rr.Delete
+    If s > ps Then
+        rr.FormattedText = d.Range(ps, ps + 1).FormattedText
+        d.Range(ps, ps + 1).Delete
+    End If
+    MB_VertBox = True
+done:
+    Options.SmartCutPaste = sc
+End Function
+
+' Tuuz: "Bosoo" - khusnegtiin nud / tekst khairtsag: bosoo <-> khevtee; undsen bichvert songoson tekstiig bosoo
+' khairtsagt zoono (khuudsyg khondokhgui); khuudas ali khediin bosoo (1, 3, 5) bol khuuchin journalaar solino.
 Public Sub MB_RibbonVertical(control As IRibbonControl)
-    Dim r As Range, ur As Object, v As Long
+    Dim r As Range, ur As Object, v As Long, o As Long, ok As Boolean, box As Boolean
     If Documents.Count = 0 Then Exit Sub
     Set r = Selection.Range
-    If MB_OrientGet(r) = 5 Then v = 0 Else v = 5
+    box = False
+    If r.StoryType = wdMainTextStory And Not r.Information(wdWithInTable) Then
+        o = r.Sections(1).Range.Orientation
+        If o <> 1 And o <> 3 And o <> 5 Then
+            box = True
+            If r.Start = r.End Then MB_Msg %S_VERT_SEL%, vbInformation: Exit Sub
+        End If
+    End If
+    If Not box Then
+        If MB_OrientGet(r) = 5 Then v = 0 Else v = 5
+    End If
     On Error Resume Next
     Set ur = Application.UndoRecord
     ur.StartCustomRecord MB_Title()
     On Error GoTo 0
-    MB_OrientSet r, v, False
+    If box Then
+        Application.ScreenUpdating = False
+        On Error Resume Next
+        ok = MB_VertBox(r)
+        On Error GoTo 0
+        Application.ScreenUpdating = True
+    Else
+        MB_OrientSet r, v, False
+    End If
     If Not ur Is Nothing Then ur.EndCustomRecord
-    If v = 5 Then Application.StatusBar = %S_VERT_ON% Else Application.StatusBar = %S_VERT_OFF%
+    If box Then
+        If ok Then
+            Application.StatusBar = %S_VERT_BOX%
+        Else
+            MB_Msg %S_VERT_SEL%, vbInformation
+        End If
+    ElseIf v = 5 Then
+        Application.StatusBar = %S_VERT_ON%
+    Else
+        Application.StatusBar = %S_VERT_OFF%
+    End If
 End Sub
 
 ' ---------------- Baruun tovchny tses: kursoryn doorkh aldaatai ugiin sanal (Word-iin oorinkh shig)
@@ -1584,8 +1659,10 @@ S = {
     'S_UL_ON': 'Бичих явцад алдаатай үгийн доогуур улаанаар зурна.',
     'S_UL_OFF': 'Доогуур зурахыг унтраалаа.',
     'S_SUG_ADDED': 'Толинд нэмлээ:',
-    'S_VERT_ON': 'Босоо хуудас: мөр зүүнээс баруун тийш (монгол бичгийн журмаар).',
-    'S_VERT_OFF': 'Хэвтээ хуудас болголоо.',
+    'S_VERT_ON': 'Босоо: мөр зүүнээс баруун тийш (монгол бичгийн журмаар).',
+    'S_VERT_OFF': 'Хэвтээ болголоо.',
+    'S_VERT_BOX': 'Сонгосон текстийг босоо хайрцагт орууллаа — хуудасны бусад хэсэг өөрчлөгдөөгүй. Хайрцгийн булангаас чирж хэмжээг нь өөрчилнө; Ctrl+Z буцаана.',
+    'S_VERT_SEL': 'Босоо болгох текстээ эхлээд сонгоод дахин дарна уу.\n\nХуудас бүхэлдээ өөрчлөгдөхгүй — зөвхөн сонгосон текст босоо хайрцагт орж, байрандаа үлдэнэ.',
     'S_NOUNDO':'Excel-д макроны өөрчлөлтийг Ctrl+Z-ээр буцаах боломжгүй. Шаардлагатай бол файлаа хадгалаад үргэлжлүүлнэ үү.',
 }
 
@@ -1644,7 +1721,7 @@ def ribbon(tab, buttons, spell=BTN_SPELL, onload='', ctx=''):
 
 BTN_CONV = '          <button id="mbConvert" label="Хөрвүүлэх" size="large" image="mbicon" onAction="MB_RibbonConvert" screentip="Монгол бичигт хөрвүүлэх" supertip="%s"/>'
 BTN_ALL = '          <button id="mbConvertAll" label="Бүх баримт" size="normal" imageMso="SelectAll" onAction="MB_RibbonConvertAll" screentip="Бүх баримтыг хөрвүүлэх" supertip="Баримтын бүх кирилл текстийг монгол бичигт хөрвүүлнэ."/>'
-BTN_VERT = '          <button id="mbVertical" label="Босоо хуудас" size="normal" image="mbvert" onAction="MB_RibbonVertical" screentip="Босоо хуудас (зүүнээс баруун тийш)" supertip="Сонгосон хэсгийг (хүснэгтийн нүд, бичвэрийн хайрцаг) монгол бичгийн журмаар босоо болгоно: эхний мөр ЗҮҮН талд. Дахин дарахад хэвтээ болно. Word-ын «Босоо» чиглэл мөрийг баруунаас эхлүүлдэг тул үүнийг ашиглана уу."/>'
+BTN_VERT = '          <button id="mbVertical" label="Босоо" size="normal" image="mbvert" onAction="MB_RibbonVertical" screentip="Босоо (зүүнээс баруун тийш)" supertip="Сонгосон текстийг босоо хайрцагт оруулж, монгол бичгийн журмаар босоо болгоно: эхний мөр ЗҮҮН талд. Хуудас, бусад мөр хэвтээгээрээ үлдэнэ — албан бичгийн загварт тохиромжтой. Хүснэгтийн нүд, бичвэрийн хайрцаг дотор дарвал тэр нүд/хайрцаг босоо ↔ хэвтээ болно."/>'
 BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="normal" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах. Түлхүүрээ хуулаад (Ctrl+C) дарахад идэвхжинэ."/>'
 
 open(os.path.join(OUT, 'customUI-word.xml'), 'w', encoding='utf-8').write(
