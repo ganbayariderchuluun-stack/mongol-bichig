@@ -44,7 +44,7 @@ const desktop = `<DesktopFormFactor>
           <GetStarted><Title resid="GetStarted.Title"/><Description resid="GetStarted.Description"/><LearnMoreUrl resid="LearnMore.Url"/></GetStarted>
           <FunctionFile resid="Commands.Url"/>
           <ExtensionPoint xsi:type="PrimaryCommandSurface">
-            <OfficeTab id="TabHome">
+            <CustomTab id="MB.Tab">
               <Group id="MB.Group">
                 <Label resid="Group.Label"/>
                 ${icons}
@@ -61,7 +61,8 @@ const desktop = `<DesktopFormFactor>
                   <Action xsi:type="ShowTaskpane"><TaskpaneId>MB.Taskpane</TaskpaneId><SourceLocation resid="Taskpane.Url"/></Action>
                 </Control>
               </Group>
-            </OfficeTab>
+              <Label resid="Tab.Label"/>
+            </CustomTab>
           </ExtensionPoint>
         </DesktopFormFactor>`;
 const vars = { ...P, publisher: pub('publisher', P.shortName), version4: P.version.split('.').concat(['0', '0', '0']).slice(0, 4).join('.') };

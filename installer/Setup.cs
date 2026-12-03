@@ -333,7 +333,7 @@ class SetupForm : Form
         try
         {
             Setup.Install(cbWord.Checked, cbExcel.Checked, cbAddin.Checked, m => { status.Text = m; status.Refresh(); });
-            MessageBox.Show("Суулгалаа!\n\nWord эсвэл Excel-ийг нээгээд «Нүүр» (Home) цэсний «Монгол бичиг» хэсгээс текстээ сонгоод «Хөрвүүлэх» дарна уу.", Product.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("Суулгалаа!\n\nWord эсвэл Excel-ийг нээхэд дээд цэсэнд «Монгол бичиг» таб гарна. Текстээ сонгоод «Хөрвүүлэх» дарна уу.", Product.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
             Close();
         }
         catch (Exception e)

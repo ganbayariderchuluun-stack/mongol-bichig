@@ -43,6 +43,7 @@
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="Group.Label" DefaultValue="Монгол бичиг"/>
+        <bt:String id="Tab.Label" DefaultValue="Монгол бичиг"/>
         <bt:String id="Convert.Label" DefaultValue="Хөрвүүлэх"/>
         <bt:String id="Pane.Label" DefaultValue="Самбар"/>
         <bt:String id="GetStarted.Title" DefaultValue="Монгол бичиг нэмэлт бэлэн боллоо"/>
@@ -50,7 +51,7 @@
       <bt:LongStrings>
         <bt:String id="Convert.Tip" DefaultValue="Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ."/>
         <bt:String id="Pane.Tip" DefaultValue="Хөрвүүлэгч, үгийн сан, лицензийн самбарыг нээнэ."/>
-        <bt:String id="GetStarted.Description" DefaultValue="Нүүр (Home) цэсний «Монгол бичиг» бүлгээс текстээ хөрвүүлнэ үү."/>
+        <bt:String id="GetStarted.Description" DefaultValue="Дээд цэсний «Монгол бичиг» табаас текстээ хөрвүүлнэ үү."/>
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

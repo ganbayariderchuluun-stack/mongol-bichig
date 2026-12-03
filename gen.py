@@ -1714,17 +1714,22 @@ def ctx_menus():
         out.append(f'    <contextMenu idMso="{mso}">\n' + '\n'.join(items) + '\n    </contextMenu>')
     return '  <contextMenus>\n' + '\n'.join(out) + '\n  </contextMenus>\n'
 
-def ribbon(tab, buttons, spell=BTN_SPELL, onload='', ctx=''):
+# Дээд цэсэнд өөрийн «Монгол бичиг» таб (бусад нэмэлтийн табын хажууд): Хөрвүүлэх | Зөв бичиг | Лиценз
+def ribbon(buttons, spell=BTN_SPELL, onload='', ctx=''):
     b = '\n'.join(buttons)
+    name = P.get('shortName', 'Монгол бичиг')
     return f'''<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui"{onload}>
   <ribbon>
     <tabs>
-      <tab idMso="{tab}">
-        <group id="mbGroup" label="{P.get('shortName', 'Монгол бичиг')}" image="mbicon">
+      <tab id="mbTab" label="{name}" keytip="MB">
+        <group id="mbGroup" label="Хөрвүүлэх" image="mbicon">
 {b}
         </group>
         <group id="mbSpellGroup" label="Зөв бичиг" imageMso="Spelling">
 {spell}
+        </group>
+        <group id="mbLicGroup" label="{name}" image="mbicon">
+{BTN_LIC}
         </group>
       </tab>
     </tabs>
@@ -1734,12 +1739,12 @@ def ribbon(tab, buttons, spell=BTN_SPELL, onload='', ctx=''):
 
 BTN_CONV = '          <button id="mbConvert" label="Хөрвүүлэх" size="large" image="mbicon" onAction="MB_RibbonConvert" screentip="Монгол бичигт хөрвүүлэх" supertip="%s"/>'
 BTN_ALL = '          <button id="mbConvertAll" label="Бүх баримт" size="normal" imageMso="SelectAll" onAction="MB_RibbonConvertAll" screentip="Бүх баримтыг хөрвүүлэх" supertip="Баримтын бүх кирилл текстийг монгол бичигт хөрвүүлнэ."/>'
-BTN_VERT = '          <button id="mbVertical" label="Босоо" size="normal" image="mbvert" onAction="MB_RibbonVertical" screentip="Босоо (зүүнээс баруун тийш)" supertip="Сонгосон текстийг (кирилл бол монгол бичигт хөрвүүлээд) босоо хайрцагт оруулж, монгол бичгийн журмаар босоо болгоно: эхний мөр ЗҮҮН талд. Хуудас, бусад мөр хэвтээгээрээ үлдэнэ — албан бичгийн загварт тохиромжтой. Хүснэгтийн нүд, бичвэрийн хайрцаг дотор дарвал тэр нүд/хайрцаг босоо ↔ хэвтээ болно."/>'
-BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="normal" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах. Түлхүүрээ хуулаад (Ctrl+C) дарахад идэвхжинэ."/>'
+BTN_VERT = '          <button id="mbVertical" label="Босоо" size="large" image="mbvert" onAction="MB_RibbonVertical" screentip="Босоо (зүүнээс баруун тийш)" supertip="Сонгосон текстийг (кирилл бол монгол бичигт хөрвүүлээд) босоо хайрцагт оруулж, монгол бичгийн журмаар босоо болгоно: эхний мөр ЗҮҮН талд. Хуудас, бусад мөр хэвтээгээрээ үлдэнэ — албан бичгийн загварт тохиромжтой. Хүснэгтийн нүд, бичвэрийн хайрцаг дотор дарвал тэр нүд/хайрцаг босоо ↔ хэвтээ болно."/>'
+BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="large" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах. Түлхүүрээ хуулаад (Ctrl+C) дарахад идэвхжинэ."/>'
 
 open(os.path.join(OUT, 'customUI-word.xml'), 'w', encoding='utf-8').write(
-    ribbon('TabHome', [BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_ALL, BTN_VERT, BTN_LIC], BTN_SPELL + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"', ctx_menus()))
+    ribbon([BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_VERT, BTN_ALL], BTN_SPELL + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"', ctx_menus()))
 open(os.path.join(OUT, 'customUI-excel.xml'), 'w', encoding='utf-8').write(
-    ribbon('TabHome', [BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)', BTN_LIC]))
+    ribbon([BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)']))
 
 print('dist/vba:', ', '.join(sorted(os.listdir(OUT))))
