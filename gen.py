@@ -1219,7 +1219,7 @@ End Function
 ' Tuuz: "Bosoo" - khusnegtiin nud / tekst khairtsag: bosoo <-> khevtee; undsen bichvert songoson tekstiig bosoo
 ' khairtsagt zoono (khuudsyg khondokhgui); khuudas ali khediin bosoo (1, 3, 5) bol khuuchin journalaar solino.
 Public Sub MB_RibbonVertical(control As IRibbonControl)
-    Dim r As Range, ur As Object, v As Long, o As Long, ok As Boolean, box As Boolean
+    Dim r As Range, ur As Object, v As Long, o As Long, ok As Boolean, box As Boolean, cyr As Boolean, s As Long, tl As Long, dc As Document
     If Documents.Count = 0 Then Exit Sub
     Set r = Selection.Range
     box = False
@@ -1233,10 +1233,23 @@ Public Sub MB_RibbonVertical(control As IRibbonControl)
     If Not box Then
         If MB_OrientGet(r) = 5 Then v = 0 Else v = 5
     End If
+    ' Bosoo bolgokhod kirill tekst baival ekhleed khorvuulne (neg tovch: songokh -> Bosoo)
+    cyr = False
+    If box Or v = 5 Then cyr = MB_HasCyr(r.Text)
+    If cyr Then
+        If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+    End If
     On Error Resume Next
     Set ur = Application.UndoRecord
     ur.StartCustomRecord MB_Title()
     On Error GoTo 0
+    If cyr Then
+        ' Range bukhleeree soligdvol khumigdana: ekhlel ba barimtyn togsgol khurtelkh urtyg khadgalj sergeene
+        Set dc = r.Document
+        s = r.Start: tl = dc.Content.End - r.End
+        ConvertRange r
+        If box Then Set r = dc.Range(s, dc.Content.End - tl)
+    End If
     If box Then
         Application.ScreenUpdating = False
         On Error Resume Next
@@ -1721,7 +1734,7 @@ def ribbon(tab, buttons, spell=BTN_SPELL, onload='', ctx=''):
 
 BTN_CONV = '          <button id="mbConvert" label="Хөрвүүлэх" size="large" image="mbicon" onAction="MB_RibbonConvert" screentip="Монгол бичигт хөрвүүлэх" supertip="%s"/>'
 BTN_ALL = '          <button id="mbConvertAll" label="Бүх баримт" size="normal" imageMso="SelectAll" onAction="MB_RibbonConvertAll" screentip="Бүх баримтыг хөрвүүлэх" supertip="Баримтын бүх кирилл текстийг монгол бичигт хөрвүүлнэ."/>'
-BTN_VERT = '          <button id="mbVertical" label="Босоо" size="normal" image="mbvert" onAction="MB_RibbonVertical" screentip="Босоо (зүүнээс баруун тийш)" supertip="Сонгосон текстийг босоо хайрцагт оруулж, монгол бичгийн журмаар босоо болгоно: эхний мөр ЗҮҮН талд. Хуудас, бусад мөр хэвтээгээрээ үлдэнэ — албан бичгийн загварт тохиромжтой. Хүснэгтийн нүд, бичвэрийн хайрцаг дотор дарвал тэр нүд/хайрцаг босоо ↔ хэвтээ болно."/>'
+BTN_VERT = '          <button id="mbVertical" label="Босоо" size="normal" image="mbvert" onAction="MB_RibbonVertical" screentip="Босоо (зүүнээс баруун тийш)" supertip="Сонгосон текстийг (кирилл бол монгол бичигт хөрвүүлээд) босоо хайрцагт оруулж, монгол бичгийн журмаар босоо болгоно: эхний мөр ЗҮҮН талд. Хуудас, бусад мөр хэвтээгээрээ үлдэнэ — албан бичгийн загварт тохиромжтой. Хүснэгтийн нүд, бичвэрийн хайрцаг дотор дарвал тэр нүд/хайрцаг босоо ↔ хэвтээ болно."/>'
 BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="normal" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах. Түлхүүрээ хуулаад (Ctrl+C) дарахад идэвхжинэ."/>'
 
 open(os.path.join(OUT, 'customUI-word.xml'), 'w', encoding='utf-8').write(
