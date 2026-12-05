@@ -715,20 +715,21 @@ Public Function MB_CanUse() As Boolean
     MB_CanUse = LicOK
 End Function
 
-' Online (MB2) tulkhuuriig odort neg udaa ard tald shinechilne: MongolSpell.exe /lic-refresh (nuutsaar, khuleekhgui).
-' Admin khugatsaag sungasan bol shine tulkhuur irne; internetgui bol yu ch oorchlogdokhgui.
+' Odort neg udaa ard tald (nuutsaar, khuleekhgui): MongolSpell.exe /daily - online (MB2) tulkhuuriig shinechilne,
+' shine khuvilbar baival tataad Word, Excel khaagdakhad suulgana. Internetgui bol daraagiin udaa dakhin oroldono
+' (/daily amjilttai bol "Daily=" ognoog bichne).
 Public Sub MB_AutoRefresh()
-    Dim k As String, p() As String, exe As String, pay() As Byte
+    Dim exe As String, lv As String
     On Error GoTo done
-    If CfgGet("Checked") = Format$(Date, "yyyy\-mm\-dd") Then Exit Sub
-    k = CleanKey(CfgGet("Key"))
-    p = Split(k, ".")
-    If UBound(p) <> 1 Then Exit Sub
-    pay = B64U(p(0))
-    If Left$(Utf8(pay), 4) <> "MB2|" Then Exit Sub
+    lv = CfgGet("LastVer")
+    If lv <> MB_VERSION Then
+        CfgSet "LastVer", MB_VERSION
+        If Len(lv) > 0 Then Application.StatusBar = %S_UPDATED% & " " & MB_VERSION
+    End If
+    If CfgGet("Daily") = Format$(Date, "yyyy\-mm\-dd") Then Exit Sub
     exe = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\MongolSpell.exe"
     If Len(Dir$(exe)) = 0 Then Exit Sub
-    Shell Chr$(34) & exe & Chr$(34) & " /lic-refresh", vbHide
+    Shell Chr$(34) & exe & Chr$(34) & " /daily", vbHide
 done:
 End Sub
 
@@ -1761,6 +1762,7 @@ S = {
     'S_TRIAL': 'Үнэгүй туршилт: үлдсэн', 'S_EXPIRED': 'лицензийн хугацаа дууссан:',
     'S_TRIALOVER': 'Үнэгүй туршилтын хугацаа дууслаа.',
     'S_HOWTO': 'Лиценз идэвхжүүлэх: «Лиценз» товчийг дараад Gmail хаягаа оруулна уу (эсвэл илгээсэн түлхүүрээ хуулаад (Ctrl+C) «Лиценз» товчийг дарна).',
+    'S_UPDATED': '«Монгол бичиг» шинэ хувилбар руу шинэчлэгдлээ:',
     'S_STALE': 'лицензээ шалгах шаардлагатай — интернэтэд холбогдоод «Лиценз» товч → «Шинэчлэх» дарна уу.',
     'S_KEYOLD': 'Энэ түлхүүрийн хугацаа дууссан байна:',
     'S_FOUND': 'Санах ойд лицензийн түлхүүр байна:', 'S_ACTIVATE': 'Энэ компьютерт идэвхжүүлэх үү?',

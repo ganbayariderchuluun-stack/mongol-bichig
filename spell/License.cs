@@ -1,6 +1,6 @@
 // Монгол бичиг — лиценз (MongolSpell.exe-ийн хэсэг).
 //   MongolSpell.exe /license                 — «Лиценз» цонх: Gmail-ээр идэвхжүүлэх, шинэчлэх, түлхүүр оруулах
-//   MongolSpell.exe /lic-refresh             — далд: онлайн түлхүүрийг серверээс шинэчилнэ (Word/Excel эхлэхэд өдөрт 1 удаа)
+//   MongolSpell.exe /lic-refresh             — далд: онлайн түлхүүрийг серверээс шинэчилнэ (/daily ч дууддаг — Update.cs)
 //   MongolSpell.exe /lic-info <out>          — тест: төхөөрөмжийн код, төлөв (UTF-8 мөрүүд)
 //   MongolSpell.exe /lic-code <имэйл> <out>  — тест/тусламж: код илгээх
 //   MongolSpell.exe /lic-activate <имэйл> <код> <out>
@@ -74,8 +74,8 @@ static class Lic
     public static string DeviceName() { return Environment.MachineName; }
 
     // ---------------------------------------------------------------- гарын үсэг
-    static byte[] B64u(string s) { s = s.Replace('-', '+').Replace('_', '/'); while (s.Length % 4 != 0) s += "="; return Convert.FromBase64String(s); }
-    static bool Ecdsa(string x, string y, byte[] data, byte[] sig)
+    internal static byte[] B64u(string s) { s = s.Replace('-', '+').Replace('_', '/'); while (s.Length % 4 != 0) s += "="; return Convert.FromBase64String(s); }
+    internal static bool Ecdsa(string x, string y, byte[] data, byte[] sig)
     {
         var blob = new List<byte>();
         blob.AddRange(BitConverter.GetBytes(0x31534345));   // ECS1 (P-256 public)
@@ -249,6 +249,7 @@ class LicenseForm : Form
 
         var band = new Panel { Dock = DockStyle.Top, Height = 50, BackColor = Navy };
         band.Controls.Add(new Label { Text = "Лиценз", ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 13f), AutoSize = true, Location = new Point(16, 12) });
+        band.Controls.Add(new Label { Text = "хувилбар " + SpellProduct.Version, ForeColor = Color.FromArgb(190, 198, 225), Font = new Font("Segoe UI", 9f), TextAlign = ContentAlignment.MiddleRight, Location = new Point(300, 16), Size = new Size(204, 20) });
         Controls.Add(band);
 
         status = new Label { Location = new Point(18, 64), Size = new Size(484, 52), Font = new Font("Segoe UI Semibold", 11f) };
@@ -270,14 +271,14 @@ class LicenseForm : Form
         online.Controls.AddRange(new Control[] { email, bSend, code, bActivate, bRefresh, bRelease });
         Controls.Add(online);
 
-        offline = new Panel { Location = new Point(0, 320), Size = new Size(520, 70) };
+        offline = new Panel { Location = new Point(0, 320), Size = new Size(520, 62) };
         offline.Controls.Add(new Label { Text = "Эсвэл борлуулагчаас авсан түлхүүрээ буулгана уу:", AutoSize = true, ForeColor = Color.DimGray, Location = new Point(18, 4) });
         keyBox = new TextBox { Location = new Point(20, 30), Size = new Size(320, 27) };
         bKey = new Button { Text = "Түлхүүр оруулах", Location = new Point(352, 28), Size = new Size(148, 31), FlatStyle = FlatStyle.System };
         offline.Controls.AddRange(new Control[] { keyBox, bKey });
         Controls.Add(offline);
 
-        msg = new Label { Location = new Point(18, 392), Size = new Size(484, 40), ForeColor = Navy };
+        msg = new Label { Location = new Point(18, 384), Size = new Size(484, 44), ForeColor = Navy };
         Controls.Add(msg);
         if (SpellProduct.Contact.Length > 0)
             Controls.Add(new Label { Text = SpellProduct.Contact, Location = new Point(18, 436), Size = new Size(380, 24), ForeColor = Color.DimGray, Font = new Font("Segoe UI", 9f) });
@@ -297,8 +298,12 @@ class LicenseForm : Form
         {
             online.Visible = false;
             offline.Location = new Point(0, 124);
+            msg.Location = new Point(18, 204);
         }
         ShowStatus();
+        string upFile;
+        var up = Upd.Pending(out upFile);
+        if (up != null) { msg.Text = "Шинэ хувилбар " + up.V + " бэлэн.\nWord, Excel-ээ хаахад автоматаар суулгагдана."; msg.ForeColor = Navy; }
 #if AUTOTEST
         StartPosition = FormStartPosition.Manual; Location = new Point(-4000, -4000); ShowInTaskbar = false;
 #else

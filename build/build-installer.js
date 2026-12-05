@@ -33,6 +33,7 @@ const serverPub = JSON.parse(fs.readFileSync(path.join(ROOT, 'license', 'server-
 fs.writeFileSync(path.join(GEN, 'SpellProduct.g.cs'), `static partial class SpellProduct {
     public const string Version = ${cs(P.version)};
     public const string LicenseServer = ${cs(pv('licenseServer'))};
+    public const string UpdateManifest = ${cs(pv('updateManifest'))};
     public const string Contact = ${cs(contact.join(' · '))};
     public const int TrialDays = ${Number(P.trialDays) || 14};
     public const string MasterX = ${cs(master.x)}, MasterY = ${cs(master.y)};
@@ -53,7 +54,7 @@ execFileSync(csc, [
   '/win32icon:' + path.join(ROOT, 'assets', 'app.ico'),
   '/win32manifest:' + path.join(ROOT, 'installer', 'app.manifest'),
   '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Core.dll', '/r:Microsoft.CSharp.dll', '/r:System.Web.Extensions.dll',
-  path.join(ROOT, 'spell', 'MongolSpell.cs'), path.join(ROOT, 'spell', 'License.cs'), path.join(GEN, 'SpellProduct.g.cs'),
+  path.join(ROOT, 'spell', 'MongolSpell.cs'), path.join(ROOT, 'spell', 'License.cs'), path.join(ROOT, 'spell', 'Update.cs'), path.join(GEN, 'SpellProduct.g.cs'),
 ], { stdio: 'inherit' });
 
 // mn_MN толь: өөрчлөлтгүй, суулгагчид зөвхөн шахаж (gzip) шингээнэ — суулгахад яг эх файл нь гарна

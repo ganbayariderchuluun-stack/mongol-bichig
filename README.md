@@ -57,6 +57,23 @@ node tools/keygen.js check <түлхүүр>
 
 Токен: `MB2|gmail|дуусах|компьютерийн код|интернэтгүй хүчинтэй огноо` + серверийн ECDSA гарын үсэг; өөр компьютерт хуулбал хүчингүй. Компьютерийн код = SHA256(`MBDEV|` + системийн дискийн serial + `|` + COMPUTERNAME)-ийн эхний 8 байт (C# `Lic.DeviceId` = VBA `MB_DeviceId`). Тест: `node tools/license-server-test.js` (~2.5 мин). Тестэд `MB_LICENSE_SERVER=http://127.0.0.1:порт` орчны хувьсагчаар MongolSpell.exe-г локал сервер рүү чиглүүлнэ (`/lic-info <файл>`, `/lic-code`, `/lic-activate`, `/lic-refresh`). Office Add-in (вэб) одоогоор зөвхөн офлайн (MB1) түлхүүр танина.
 
+## Шинэ хувилбар гаргах (автомат шинэчлэл)
+
+Суусан програм Word/Excel эхлэхэд өдөрт нэг удаа (`MongolSpell.exe /daily`, далд) `product.json` → `updateManifest` (GitHub Releases-ийн `latest/download/update.json`)-ийг шалгана. Шинэ хувилбар байвал `%LOCALAPPDATA%\MongolBichig\update\`-д татаж, хэмжээ ба SHA256-ийг шалгаад Word, Excel хоёулаа хаагдахыг хүлээж, суулгагчийг `/update` горимоор (асуултгүй, өмнө суулгасан бүрэлдэхүүнээр) ажиллуулна. Хэрэглэгч юу ч хийх шаардлагагүй; «Лиценз» цонхонд «Шинэ хувилбар … бэлэн» гэж харагдана. Лог: `%LOCALAPPDATA%\MongolBichig\update\update.log`.
+
+```powershell
+# 1. product.json "version"-ийг нэмэгдүүлнэ (жишээ 1.0.0 → 1.1.0), дараа нь:
+powershell -ExecutionPolicy Bypass -File build.ps1
+node tools/release.js --notes "Юу өөрчлөгдсөн"
+node tools/release.js check
+gh release create v1.1.0 dist/MongolBichig-Setup.exe dist/update.json --title "Монгол бичиг 1.1.0"
+```
+
+- `update.json`-д ҮНДСЭН түлхүүрээр (`license-private.pem`) гарын үсэг зурна — GitHub эсвэл лицензийн сервер эвдэрсэн ч хуурамч суулгагч хэрэглэгчид ажиллахгүй.
+- Release-ийн хавсралтын нэр яг `MongolBichig-Setup.exe`, `update.json` байх ёстой (release.js-ийн гаргасан url). Build-ийг дахин хийсэн бол release.js-ийг дахин ажиллуулна (`check` SHA256 зөрвөл анхааруулна).
+- Шинэчлэгчгүй хуучин хувилбар (1.0.0-оос өмнөх) суусан компьютерт нэг удаа гараар суулгана.
+- Тест: `MB_UPDATE_URL=http://127.0.0.1:порт/update.json` (http зөвшөөрнө), `MB_UPDATE_WAITFOR=процесс` (Word/Excel-ийн оронд хүлээх процесс), `MongolSpell.exe /upd-check <файл>`.
+
 ## Бүтээх
 
 ```powershell

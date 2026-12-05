@@ -525,6 +525,7 @@ static class Program
                 return 0;
             }
             if (args.Length >= 1 && args[0].StartsWith("/lic-")) return Lic.Cli(args);
+            if (args.Length >= 1 && (args[0] == "/daily" || args[0].StartsWith("/upd-"))) return Upd.Cli(args);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length >= 1 && args[0] == "/license") { Application.Run(new LicenseForm()); return 0; }

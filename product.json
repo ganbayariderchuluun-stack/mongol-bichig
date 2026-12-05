@@ -11,5 +11,6 @@
   "installerId": "dc0f36d7-598d-4b94-8dba-c914f0321c7f",
   "font": "Mongolian Baiti",
   "trialDays": 14,
-  "licenseServer": "TODO: https://лицензийн-серверийн-хаяг"
+  "licenseServer": "TODO: https://лицензийн-серверийн-хаяг",
+  "updateManifest": "https://github.com/ganbayariderchuluun-stack/mongol-bichig/releases/latest/download/update.json"
 }

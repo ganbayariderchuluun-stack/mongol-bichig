@@ -38,10 +38,22 @@ static class Setup
     [STAThread]
     static int Main(string[] args)
     {
-        bool silent = Has(args, "/S"), uninstall = Has(args, "/uninstall");
+        bool silent = Has(args, "/S"), uninstall = Has(args, "/uninstall"), update = Has(args, "/update");
+        if (update) silent = true;
         try
         {
             if (uninstall) return Uninstall(silent);
+            // Автомат шинэчлэл (MongolSpell.exe /daily): Word/Excel нээлттэй бол юунд ч хүрэхгүй (дараа дахин оролдоно),
+            // өмнө нь суулгасан бүрэлдэхүүнүүдийг (Components) хэвээр нь шинэчилнэ.
+            if (update)
+            {
+                if (RunningOffice() != "") return 3;
+                string comp = "word excel";
+                using (var k = Registry.CurrentUser.OpenSubKey(UninstKey))
+                    if (k != null) { var c = k.GetValue("Components") as string; if (!string.IsNullOrEmpty(c)) comp = c; }
+                Install(comp.Contains("word"), comp.Contains("excel"), comp.Contains("addin"), null);
+                return 0;
+            }
             if (silent) { Install(true, true, false, null); return 0; }
             Application.EnableVisualStyles();
             if (args.Length == 2 && args[0] == "/screenshot")  // баримт бичигт зориулсан зураг
