@@ -22,6 +22,11 @@ def b64u(s): return base64.urlsafe_b64decode(s + '=' * (-len(s) % 4))
 pub_blob = b'ECS1' + (32).to_bytes(4, 'little') + b64u(pub['x']) + b64u(pub['y'])
 assert len(pub_blob) == 72
 PUBHEX = pub_blob.hex().upper()
+# Онлайн (Gmail) лицензийн серверийн нийтийн түлхүүр — MB2 токены гарын үсэг шалгана
+spub = json.load(open(os.path.join(ROOT, 'license', 'server-pub.json'), encoding='utf-8'))
+srv_blob = b'ECS1' + (32).to_bytes(4, 'little') + b64u(spub['x']) + b64u(spub['y'])
+assert len(srv_blob) == 72
+SRVHEX = srv_blob.hex().upper()
 
 dict_lines = '\n'.join('    AddW "%s", "%s"' % (hx(k), hx(v)) for k, v in d['DICT'].items())
 suf_s = ', '.join('"%s"' % hx(s) for s, k in d['SUF'])
@@ -58,13 +63,14 @@ Private Declare PtrSafe Function GetActiveWindow Lib "user32" () As LongPtr
 
 Private Const TRIAL_DAYS As Long = %TRIAL%
 Private Const PUBHEX As String = "%PUBHEX%"
+Private Const SRVHEX As String = "%SRVHEX%"
 Public Const MB_FONT As String = "%FONT%"
 Public Const MB_VERSION As String = "%VERSION%"
 
 Private D As Object
 Private MVSSET As String
 Private RC() As String, RK() As String, RV() As String, RN As Long
-Private LicChecked As Boolean, LicOK As Boolean, LicState As String, LicName As String, LicExp As String, LicLeft As Long
+Private LicChecked As Boolean, LicOK As Boolean, LicState As String, LicName As String, LicExp As String, LicLeft As Long, LicDay As Date
 
 Public Function MBU(ByVal hx As String) As String
     Dim p As Variant, s As String, i As Long
@@ -603,9 +609,9 @@ Private Function YmdToDate(ByVal s As String) As Date
     YmdToDate = DateSerial(CLng(Left$(s, 4)), CLng(Mid$(s, 6, 2)), CLng(Mid$(s, 9, 2)))
 End Function
 
-Private Function EcdsaOk(pay() As Byte, sig() As Byte) As Boolean
+Private Function EcdsaOk(pay() As Byte, sig() As Byte, ByVal pubHex As String) As Boolean
     Dim hA As LongPtr, hH As LongPtr, hK As LongPtr, blob() As Byte, hash(31) As Byte
-    blob = HexBytes(PUBHEX)
+    blob = HexBytes(pubHex)
     If BCryptOpenAlgorithmProvider(hH, StrPtr("SHA256"), 0, 0) <> 0 Then GoTo done
     If BCryptHash(hH, 0, 0, pay(0), UBound(pay) + 1, hash(0), 32) <> 0 Then GoTo done
     If BCryptOpenAlgorithmProvider(hA, StrPtr("ECDSA_P256"), 0, 0) <> 0 Then GoTo done
@@ -617,10 +623,40 @@ done:
     If hH <> 0 Then BCryptCloseAlgorithmProvider hH, 0
 End Function
 
-' Garyn useg, khelberiig shalgana (khugatsaag bish)
-Private Function VerifyKey(ByVal key As String, ByRef nm As String, ByRef ex As String) As Boolean
+' Komp'yuteriin kod: SHA256("MBDEV|" & sistemiin diskiin serial & "|" & COMPUTERNAME)-iin ekhnii 8 bait, hex.
+' MongolSpell.exe (License.cs DeviceId)-tai yag ijil baikh yostoi - online tulkhuur ene kodod olgogdono.
+Public Function MB_DeviceId() As String
+    Dim ser As Double, drv As String, pc As String, s As String, i As Long, c As String
+    Dim b() As Byte, h(31) As Byte, hA As LongPtr, o As String
+    drv = Environ$("SystemDrive")
+    If Len(drv) = 0 Then drv = "C:"
+    On Error Resume Next
+    ser = CreateObject("Scripting.FileSystemObject").GetDrive(drv).SerialNumber
+    On Error GoTo 0
+    If ser < 0 Then ser = ser + 4294967296#
+    pc = UCase$(Environ$("COMPUTERNAME"))
+    For i = 1 To Len(pc)
+        c = Mid$(pc, i, 1)
+        If c Like "[A-Z0-9_-]" Then s = s & c
+    Next i
+    b = StrConv("MBDEV|" & Format$(ser, "0") & "|" & s, vbFromUnicode)
+    If BCryptOpenAlgorithmProvider(hA, StrPtr("SHA256"), 0, 0) <> 0 Then Exit Function
+    If BCryptHash(hA, 0, 0, b(0), UBound(b) + 1, h(0), 32) = 0 Then
+        For i = 0 To 7
+            o = o & Right$("0" & Hex$(h(i)), 2)
+        Next i
+    End If
+    BCryptCloseAlgorithmProvider hA, 0
+    MB_DeviceId = o
+End Function
+
+' Garyn useg, khelberiig shalgana (khugatsaag bish).
+' MB1 (offline): nm = ner, vu = "". MB2 (Gmail-aar online): nm = email, vu = internetgui ajillakh suuliin odor;
+' MB2 ene komp'yuteriin kodod olgogdson baikh yostoi.
+Private Function VerifyKey(ByVal key As String, ByRef nm As String, ByRef ex As String, ByRef vu As String) As Boolean
     Dim parts() As String, pay() As Byte, sig() As Byte, f() As String
     On Error GoTo fail
+    vu = ""
     key = CleanKey(key)
     parts = Split(key, ".")
     If UBound(parts) <> 1 Then Exit Function
@@ -628,28 +664,39 @@ Private Function VerifyKey(ByVal key As String, ByRef nm As String, ByRef ex As 
     pay = B64U(parts(0))
     sig = B64U(parts(1))
     If UBound(sig) <> 63 Then Exit Function
-    If Not EcdsaOk(pay, sig) Then Exit Function
     f = Split(Utf8(pay), "|")
-    If UBound(f) <> 3 Then Exit Function
-    If f(0) <> "MB1" Or Not (f(3) Like "####-##-##") Then Exit Function
-    nm = f(2): ex = f(3)
+    If f(0) = "MB1" And UBound(f) = 3 Then
+        If Not (f(3) Like "####-##-##") Then Exit Function
+        If Not EcdsaOk(pay, sig, PUBHEX) Then Exit Function
+        nm = f(2): ex = f(3)
+    ElseIf f(0) = "MB2" And UBound(f) = 4 Then
+        If Not (f(2) Like "####-##-##") Or Not (f(4) Like "####-##-##") Then Exit Function
+        If f(3) <> MB_DeviceId() Then Exit Function
+        If Not EcdsaOk(pay, sig, SRVHEX) Then Exit Function
+        nm = f(1): ex = f(2): vu = f(4)
+    Else
+        Exit Function
+    End If
     VerifyKey = True
 fail:
 End Function
 
 Public Sub MB_Refresh()
-    Dim k As String, nm As String, ex As String, st As String
-    LicChecked = True: LicOK = False: LicState = "": LicName = "": LicExp = "": LicLeft = 0
+    Dim k As String, nm As String, ex As String, vu As String, st As String
+    LicChecked = True: LicDay = Date: LicOK = False: LicState = "": LicName = "": LicExp = "": LicLeft = 0
     k = CfgGet("Key")
     If Len(k) > 0 Then
-        If VerifyKey(k, nm, ex) Then
+        If VerifyKey(k, nm, ex, vu) Then
             LicName = nm: LicExp = ex
             LicLeft = YmdToDate(ex) - Date
-            If LicLeft >= 0 Then
+            If LicLeft < 0 Then
+                LicState = "expired"
+            ElseIf Len(vu) > 0 And vu < Format$(Date, "yyyy\-mm\-dd") Then
+                LicState = "stale"
+            Else
                 LicOK = True: LicState = "licensed"
                 Exit Sub
             End If
-            LicState = "expired"
         End If
     End If
     st = CfgGet("TrialStart")
@@ -657,15 +704,33 @@ Public Sub MB_Refresh()
         st = Format$(Date, "yyyy\-mm\-dd")
         CfgSet "TrialStart", st
     End If
-    If LicState = "expired" Then Exit Sub
+    If Len(LicState) > 0 Then Exit Sub
     LicLeft = TRIAL_DAYS - (Date - YmdToDate(st))
     If LicLeft > 0 Then LicOK = True: LicState = "trial" Else LicState = "trial-over"
 End Sub
 
+' Ashiglaj bolokh esekh. Ugui bol (ard tald shinechlegdsen baij magadgui) dakhin shalgana; odor bur dakhin unshina.
 Public Function MB_CanUse() As Boolean
-    If Not LicChecked Then MB_Refresh
+    If Not LicChecked Or Not LicOK Or LicDay <> Date Then MB_Refresh
     MB_CanUse = LicOK
 End Function
+
+' Online (MB2) tulkhuuriig odort neg udaa ard tald shinechilne: MongolSpell.exe /lic-refresh (nuutsaar, khuleekhgui).
+' Admin khugatsaag sungasan bol shine tulkhuur irne; internetgui bol yu ch oorchlogdokhgui.
+Public Sub MB_AutoRefresh()
+    Dim k As String, p() As String, exe As String, pay() As Byte
+    On Error GoTo done
+    If CfgGet("Checked") = Format$(Date, "yyyy\-mm\-dd") Then Exit Sub
+    k = CleanKey(CfgGet("Key"))
+    p = Split(k, ".")
+    If UBound(p) <> 1 Then Exit Sub
+    pay = B64U(p(0))
+    If Left$(Utf8(pay), 4) <> "MB2|" Then Exit Sub
+    exe = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\MongolSpell.exe"
+    If Len(Dir$(exe)) = 0 Then Exit Sub
+    Shell Chr$(34) & exe & Chr$(34) & " /lic-refresh", vbHide
+done:
+End Sub
 
 Public Function MB_StatusText() As String
     MB_Refresh
@@ -676,6 +741,8 @@ Public Function MB_StatusText() As String
         MB_StatusText = %S_TRIAL% & " " & LicLeft & " " & %S_DAYS%
     Case "expired"
         MB_StatusText = LicName & ": " & %S_EXPIRED% & " " & LicExp
+    Case "stale"
+        MB_StatusText = LicName & ": " & %S_STALE%
     Case Else
         MB_StatusText = %S_TRIALOVER%
     End Select
@@ -711,12 +778,13 @@ Public Sub MB_ShowLocked()
     MB_Msg MB_StatusText() & vbLf & vbLf & %S_HOWTO% & c, vbExclamation, MB_Title()
 End Sub
 
-' "Litsenz" tovch: sanakh oid (clipboard) tulkhuur baival idevkhjuulne, ugui bol tuluv kharuulna
+' "Litsenz" tovch: sanakh oid (clipboard) tulkhuur baival idevkhjuulne, ugui bol MongolSpell.exe /license
+' tsonkh (Gmail-aar idevkhjuulekh, shinechlekh, offline tulkhuur); exe baikhgui bol tuluv kharuulna
 Public Sub MB_LicenseDialog()
-    Dim k As String, nm As String, ex As String, c As String
+    Dim k As String, nm As String, ex As String, vu As String, c As String, exe As String
     k = CleanKey(ClipText())
     If Len(k) > 90 And InStr(k, ".") > 1 And k <> CfgGet("Key") Then
-        If VerifyKey(k, nm, ex) Then
+        If VerifyKey(k, nm, ex, vu) Then
             If YmdToDate(ex) < Date Then
                 MB_Msg %S_KEYOLD% & " " & ex, vbExclamation, MB_Title()
                 Exit Sub
@@ -731,6 +799,15 @@ Public Sub MB_LicenseDialog()
             MB_Msg %S_BADKEY%, vbExclamation, MB_Title()
             Exit Sub
         End If
+    End If
+    exe = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\MongolSpell.exe"
+    If Len(Dir$(exe)) > 0 Then
+        On Error Resume Next
+        CreateObject("WScript.Shell").Run Chr$(34) & exe & Chr$(34) & " /license", 1, True
+        On Error GoTo 0
+        MB_Refresh
+        Application.StatusBar = Replace(MB_StatusText(), vbLf, " ")
+        Exit Sub
     End If
     c = Contact()
     If Len(c) > 0 Then c = vbLf & vbLf & c
@@ -1127,6 +1204,7 @@ End Sub
 
 ' Word ekhlekhed: tuuz achaalagdakhad (barimt neegdsenees ~15 sek-iin daraa). AutoExec ekhlel delgetstei Word-d duudagdakhgui.
 Public Sub MB_RibbonLoad(ribbon As IRibbonUI)
+    MB_AutoRefresh
     MongolDoogurZurahEkhluulekh
 End Sub
 
@@ -1548,6 +1626,11 @@ Public Sub MB_RibbonLicense(control As IRibbonControl)
     Application.CalculateFull
 End Sub
 
+' Excel ekhlekhed: online tulkhuuriig odort neg udaa ard tald shinechilne
+Public Sub MB_RibbonLoadX(ribbon As IRibbonUI)
+    MB_AutoRefresh
+End Sub
+
 Public Sub MB_RibbonSpell(control As IRibbonControl)
     MongolZuvBichig
 End Sub
@@ -1677,7 +1760,8 @@ S = {
     'S_LIC': 'Лицензтэй:', 'S_UNTIL': 'хүртэл хүчинтэй', 'S_DAYS': 'хоног',
     'S_TRIAL': 'Үнэгүй туршилт: үлдсэн', 'S_EXPIRED': 'лицензийн хугацаа дууссан:',
     'S_TRIALOVER': 'Үнэгүй туршилтын хугацаа дууслаа.',
-    'S_HOWTO': 'Лиценз оруулах: илгээсэн түлхүүрээ хуулаад (Ctrl+C) «Лиценз» товчийг дарна уу.',
+    'S_HOWTO': 'Лиценз идэвхжүүлэх: «Лиценз» товчийг дараад Gmail хаягаа оруулна уу (эсвэл илгээсэн түлхүүрээ хуулаад (Ctrl+C) «Лиценз» товчийг дарна).',
+    'S_STALE': 'лицензээ шалгах шаардлагатай — интернэтэд холбогдоод «Лиценз» товч → «Шинэчлэх» дарна уу.',
     'S_KEYOLD': 'Энэ түлхүүрийн хугацаа дууссан байна:',
     'S_FOUND': 'Санах ойд лицензийн түлхүүр байна:', 'S_ACTIVATE': 'Энэ компьютерт идэвхжүүлэх үү?',
     'S_DONE': 'Лиценз идэвхжлээ. Баярлалаа!',
@@ -1715,7 +1799,7 @@ S = {
 
 def fill(t):
     t = (t.replace('%DICT%', dict_lines).replace('%RULES%', rule_lines).replace('%SUFS%', suf_s).replace('%SUFK%', suf_k)
-          .replace('%PUBHEX%', PUBHEX).replace('%TRIAL%', str(int(P.get('trialDays', 14))))
+          .replace('%PUBHEX%', PUBHEX).replace('%SRVHEX%', SRVHEX).replace('%TRIAL%', str(int(P.get('trialDays', 14))))
           .replace('%FONT%', P.get('font', 'Mongolian Baiti')).replace('%VERSION%', P['version'])
           .replace('%TITLE%', M(P.get('shortName', 'Монгол бичиг'))).replace('%CONTACT%', CONTACT))
     for k, v in S.items():
@@ -1776,11 +1860,11 @@ def ribbon(buttons, spell=BTN_SPELL, onload='', ctx=''):
 BTN_CONV = '          <button id="mbConvert" label="Хөрвүүлэх" size="large" image="mbicon" onAction="MB_RibbonConvert" screentip="Монгол бичигт хөрвүүлэх" supertip="%s"/>'
 BTN_ALL = '          <button id="mbConvertAll" label="Бүх баримт" size="normal" imageMso="SelectAll" onAction="MB_RibbonConvertAll" screentip="Бүх баримтыг хөрвүүлэх" supertip="Баримтын бүх кирилл текстийг монгол бичигт хөрвүүлнэ."/>'
 BTN_VERT = '          <button id="mbVertical" label="Босоо" size="large" image="mbvert" onAction="MB_RibbonVertical" screentip="Босоо (зүүнээс баруун тийш)" supertip="Сонгосон текстийг (кирилл бол монгол бичигт хөрвүүлээд) босоо хайрцагт оруулж, монгол бичгийн журмаар босоо болгоно: эхний мөр ЗҮҮН талд. Хуудас, бусад мөр хэвтээгээрээ үлдэнэ — албан бичгийн загварт тохиромжтой. Хүснэгтийн нүд, бичвэрийн хайрцаг дотор дарвал тэр нүд/хайрцаг босоо ↔ хэвтээ болно."/>'
-BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="large" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах. Түлхүүрээ хуулаад (Ctrl+C) дарахад идэвхжинэ."/>'
+BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="large" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах, Gmail хаягаараа идэвхжүүлэх, хугацаа сунгасныг шинэчлэх. Офлайн түлхүүрээ хуулаад (Ctrl+C) дарахад ч идэвхжинэ."/>'
 
 open(os.path.join(OUT, 'customUI-word.xml'), 'w', encoding='utf-8').write(
     ribbon([BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_VERT, BTN_ALL], BTN_SPELL + '\n' + BTN_AUTOFIX + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"', ctx_menus()))
 open(os.path.join(OUT, 'customUI-excel.xml'), 'w', encoding='utf-8').write(
-    ribbon([BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)']))
+    ribbon([BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)'], onload=' onLoad="MB_RibbonLoadX"'))
 
 print('dist/vba:', ', '.join(sorted(os.listdir(OUT))))

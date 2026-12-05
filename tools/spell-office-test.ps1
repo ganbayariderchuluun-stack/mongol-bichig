@@ -49,7 +49,7 @@ $d = [IO.File]::ReadAllText("$PSScriptRoot\spell-office-test.json", [Text.Encodi
 $tmp = Join-Path $env:TEMP ('mbtest-' + [guid]::NewGuid().ToString('n').Substring(0, 8))
 New-Item -ItemType Directory $tmp | Out-Null
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $csc /nologo /target:winexe /define:AUTOTEST /codepage:65001 "/out:$tmp\MongolSpell.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll /r:Microsoft.CSharp.dll "$root\spell\MongolSpell.cs" "$root\dist\installer\SpellProduct.g.cs"
+& $csc /nologo /target:winexe /define:AUTOTEST /codepage:65001 "/out:$tmp\MongolSpell.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll /r:Microsoft.CSharp.dll /r:System.Web.Extensions.dll "$root\spell\MongolSpell.cs" "$root\spell\License.cs" "$root\dist\installer\SpellProduct.g.cs"
 if ($LASTEXITCODE) { throw "csc failed" }
 Copy-Item "$inst\MongolSpell.exe" "$tmp\MongolSpell.prod.exe"
 Copy-Item "$tmp\MongolSpell.exe" "$inst\MongolSpell.exe" -Force

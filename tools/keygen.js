@@ -6,6 +6,7 @@
 //   node tools/keygen.js issue --name "Бат" [--months 12 | --until 2027-12-31]
 //   node tools/keygen.js check <түлхүүр>            — түлхүүрийг шалгана
 //   node tools/keygen.js list                       — олгосон түлхүүрүүд
+//   node tools/keygen.js init-server                — онлайн лицензийн серверийн түлхүүр (нэг удаа)
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 
 const KEY_DIR = process.env.MB_KEY_DIR || path.join(os.homedir(), '.mongol-bichig');
@@ -35,6 +36,19 @@ function init() {
   fs.writeFileSync(PUB_OUT, JSON.stringify({ kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y }, null, 2) + '\n');
   fs.writeFileSync(LOG, 'serial,name,expires,issued,key\n');
   console.log('Үүсгэлээ:\n  хувийн: ' + PRIV + '  (НӨӨЦЛӨЖ хадгална уу, repo-д бүү оруул)\n  нийтийн: ' + PUB_OUT);
+}
+
+// Онлайн серверийн тусдаа түлхүүр: сервер хакердагдсан ч үндсэн (офлайн) түлхүүр аюулгүй үлдэнэ.
+// Хувийнх нь серверийн LICENSE_SERVER_KEY орчны хувьсагчид, нийтийнх нь license/server-pub.json (програмд шингэнэ).
+function initServer() {
+  const f = path.join(KEY_DIR, 'license-server-private.pem');
+  if (fs.existsSync(f)) { console.error('Серверийн түлхүүр аль хэдийн байна: ' + f + '\nДахин үүсгэвэл онлайнаар идэвхжүүлсэн бүх компьютер түгжигдэнэ. Зогслоо.'); process.exit(1); }
+  fs.mkdirSync(KEY_DIR, { recursive: true });
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  fs.writeFileSync(f, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+  const jwk = publicKey.export({ format: 'jwk' });
+  fs.writeFileSync(path.join(__dirname, '..', 'license', 'server-pub.json'), JSON.stringify({ kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y }, null, 2) + '\n');
+  console.log('Үүсгэлээ:\n  серверийн хувийн: ' + f + '  (серверийн LICENSE_SERVER_KEY-д; repo-д бүү оруул)\n  нийтийн: license/server-pub.json');
 }
 
 function loadPriv() {
@@ -73,7 +87,8 @@ function check(key) {
 
 const cmd = process.argv[2];
 if (cmd === 'init') init();
+else if (cmd === 'init-server') initServer();
 else if (cmd === 'issue') issue();
 else if (cmd === 'check') check(process.argv[3]);
 else if (cmd === 'list') console.log(fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : 'Олгосон лиценз алга.');
-else console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 8).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+else console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 9).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));

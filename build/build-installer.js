@@ -28,7 +28,17 @@ const help = fs.readFileSync(path.join(ROOT, 'installer', 'help.html'), 'utf8')
   .replace(/{{(\w+)}}/g, (m, k) => html(P[k] ?? ''));
 fs.writeFileSync(path.join(GEN, 'help.html'), help, 'utf8');
 
-fs.writeFileSync(path.join(GEN, 'SpellProduct.g.cs'), `static partial class SpellProduct { public const string Version = ${cs(P.version)}; }\n`, 'utf8');
+const master = JSON.parse(fs.readFileSync(path.join(ROOT, 'license', 'license-pub.json'), 'utf8'));
+const serverPub = JSON.parse(fs.readFileSync(path.join(ROOT, 'license', 'server-pub.json'), 'utf8'));
+fs.writeFileSync(path.join(GEN, 'SpellProduct.g.cs'), `static partial class SpellProduct {
+    public const string Version = ${cs(P.version)};
+    public const string LicenseServer = ${cs(pv('licenseServer'))};
+    public const string Contact = ${cs(contact.join(' · '))};
+    public const int TrialDays = ${Number(P.trialDays) || 14};
+    public const string MasterX = ${cs(master.x)}, MasterY = ${cs(master.y)};
+    public const string ServerX = ${cs(serverPub.x)}, ServerY = ${cs(serverPub.y)};
+}
+`, 'utf8');
 
 const need = [path.join(DIST, 'office', 'MongolBichig.dotm'), path.join(DIST, 'office', 'MongolBichig.xlam'), path.join(DIST, 'web', 'manifest.xml')];
 for (const f of need) if (!fs.existsSync(f)) { console.error('Алга: ' + f); process.exit(1); }
@@ -42,8 +52,8 @@ execFileSync(csc, [
   '/out:' + spellExe,
   '/win32icon:' + path.join(ROOT, 'assets', 'app.ico'),
   '/win32manifest:' + path.join(ROOT, 'installer', 'app.manifest'),
-  '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Core.dll', '/r:Microsoft.CSharp.dll',
-  path.join(ROOT, 'spell', 'MongolSpell.cs'), path.join(GEN, 'SpellProduct.g.cs'),
+  '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Core.dll', '/r:Microsoft.CSharp.dll', '/r:System.Web.Extensions.dll',
+  path.join(ROOT, 'spell', 'MongolSpell.cs'), path.join(ROOT, 'spell', 'License.cs'), path.join(GEN, 'SpellProduct.g.cs'),
 ], { stdio: 'inherit' });
 
 // mn_MN толь: өөрчлөлтгүй, суулгагчид зөвхөн шахаж (gzip) шингээнэ — суулгахад яг эх файл нь гарна
