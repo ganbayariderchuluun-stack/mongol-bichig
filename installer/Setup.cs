@@ -282,12 +282,12 @@ class SetupForm : Form
 
         var band = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Color.FromArgb(31, 42, 92) };
         band.Controls.Add(new Label { Text = Product.Name, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 15f), AutoSize = true, Location = new Point(20, 16) });
-        band.Controls.Add(new Label { Text = "Word, Excel дотроо кирилл текстийг монгол бичигт хөрвүүлж, зөв бичгийг шалгана.", ForeColor = Color.FromArgb(207, 212, 238), AutoSize = true, Location = new Point(22, 56) });
+        band.Controls.Add(new Label { Text = "Кирилл → монгол бичиг, зөв бичиг шалгагч — Word, Excel-д.", ForeColor = Color.FromArgb(207, 212, 238), AutoSize = true, Location = new Point(22, 56) });
         Controls.Add(band);
 
         int y = 110;
         Controls.Add(new Label { Text = "Суулгах хэсгүүд:", Font = new Font("Segoe UI Semibold", 10f), AutoSize = true, Location = new Point(20, y) });
-        cbWord = Check("Microsoft Word — «Монгол бичиг», «Зөв бичиг» товч", true, y += 30);
+        cbWord = Check("Microsoft Word — «Монгол бичиг» таб, босоо, зөв бичиг", true, y += 30);
         cbExcel = Check("Microsoft Excel — товч, =MONGOL(A1) томьёо, зөв бичиг", true, y += 28);
         cbAddin = Check("Office Add-in (хажуугийн самбар, интернэт шаардлагатай)", false, y += 28);
         var note = new Label
