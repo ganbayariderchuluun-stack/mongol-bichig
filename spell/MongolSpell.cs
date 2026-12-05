@@ -755,13 +755,18 @@ static class Underline
         int selS = (int)sel.Start, selE = (int)sel.End, selStory = (int)sel.StoryType;
         // харагдаж буй хэсэг: дээд, доод талын цэгээс
         int s = -1, e = -1, cx = (rc.L + rc.R) / 2, h = rc.B - rc.T;
-        for (int k = 0; k <= 8 && s < 0; k++) { var r = PointRange(win, cx, rc.T + 4 + k * h / 10); if (r != null) s = (int)r.Start; }
+        dynamic top = null;
+        for (int k = 0; k <= 8 && s < 0; k++) { var r = PointRange(win, cx, rc.T + 4 + k * h / 10); if (r != null) { s = (int)r.Start; top = r; } }
         for (int k = 0; k <= 8 && e < 0; k++) { var r = PointRange(win, cx, rc.B - 4 - k * h / 10); if (r != null) e = (int)r.End; }
         if (s < 0 || e < 0 || e < s) { int c = selStory == 1 ? selS : 0; s = c - 4000; e = c + 4000; }
         s = Math.Max(0, s - 300); e = Math.Min(docEnd, e + 600);
         if (e - s > 40000) e = s + 40000;
         string text = (string)doc.Range(s, e).Text ?? "";
-        string key = wwgCached.ToInt64() + "|" + rc.L + "," + rc.T + "," + rc.R + "," + rc.B + "|" + s + "|" + selS + "|" + win.ActivePane.VerticalPercentScrolled + "|" + win.ActivePane.HorizontalPercentScrolled + "|" + win.View.Zoom.Percentage + "|" + text.GetHashCode() + "|" + text.Length;
+        // гүйлгэлтийг дээд үгийн дэлгэц дээрх байрлалаар илрүүлнэ. ActivePane.Horizontal/VerticalPercentScrolled-ийг
+        // БҮҮ уншаарай: курсор бичвэрийн хайрцагт байхад Word хэвтээ гүйлгэх зурвас гаргаж, цонх анивчдаг (_WwG хэмжээ өөрчлөгдөнө → дахин зурна → давтана).
+        int al = 0, at = 0;
+        if (top != null) try { int aw, ah; win.GetPoint(out al, out at, out aw, out ah, top); } catch { }
+        string key = wwgCached.ToInt64() + "|" + rc.L + "," + rc.T + "," + rc.R + "," + rc.B + "|" + s + "|" + selS + "|" + al + "," + at + "|" + win.View.Zoom.Percentage + "|" + text.GetHashCode() + "|" + text.Length;
         if (key == lastKey && ov.Visible) return;
         var marks = new List<Rectangle>();
         pxPerPt = 0;
@@ -857,6 +862,7 @@ static class Underline
     {
         List<Rectangle> marks = new List<Rectangle>();
         IntPtr owner;
+        RECT last;
         public Overlay()
         {
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
@@ -873,7 +879,10 @@ static class Underline
         {
             if (own != owner) { SetWindowLongPtrW(Handle, -8, own); owner = own; }   // GWLP_HWNDPARENT: Word-ын дээр, бусад програмын доор
             marks = m;
-            SetWindowPos(Handle, IntPtr.Zero, rc.L, rc.T, rc.R - rc.L, rc.B - rc.T, 0x0010 | 0x0004 | 0x0040);   // NOACTIVATE|NOZORDER|SHOWWINDOW
+            // байрлал өөрчлөгдөөгүй бол цонхыг хөдөлгөхгүй (хөдөлгөх бүрт Windows доорх Word руу хуурамч хулганы хөдөлгөөн илгээдэг)
+            if (!Visible || rc.L != last.L || rc.T != last.T || rc.R != last.R || rc.B != last.B)
+                SetWindowPos(Handle, IntPtr.Zero, rc.L, rc.T, rc.R - rc.L, rc.B - rc.T, 0x0010 | 0x0004 | 0x0040);   // NOACTIVATE|NOZORDER|SHOWWINDOW
+            last = rc;
             if (!Visible) Visible = true;
             Invalidate();
         }
