@@ -19,6 +19,7 @@ const BASE=Object.assign({},XD.w||{},DICT,XD.m||{});
 const SUF=[
 ['ийн','gen'],['ын','gen'],['ний','gen'],['ны','gen'],['ий','gen'],['ыг','acc'],['ийг','acc'],['г','acc'],
 ['аас','abl'],['ээс','abl'],['оос','abl'],['өөс','abl'],['гаас','abl'],['гээс','abl'],
+['наас','abl'],['нээс','abl'],['ноос','abl'],['нөөс','abl'],['нд','dat'],
 ['тай','com'],['тэй','com'],['той','com'],['аар','ins'],['ээр','ins'],['оор','ins'],['өөр','ins'],['гаар','ins'],['гээр','ins'],
 ['ууд','pl'],['үүд','pl'],['нар','nar'],['ад','dat'],['эд','dat'],['од','dat'],['өд','dat'],['д','dat'],['т','dat'],
 ['аа','rfl'],['ээ','rfl'],['оо','rfl'],['өө','rfl']
@@ -113,8 +114,12 @@ function phonetic(w){
 // Нэр үгийн үндэс: яг тэр, гээгдсэн эгшгийг сэргээх (хэрг → хэрэг, ажл → ажил), зөөлний тэмдэг (сургуул → сургууль)
 function nounStems(st,s){
   const c=[st,st+'ь'],n=st.length,CO='бвгджзклмнпрстфхцчшщ';
+  const nS=s[0]==='н'&&'дс'.includes(s[s.length-1]); // -нд, -наас/-нээс… (далд н)
+  if(nS)c.unshift(st+'н'); // мөрөнд: «мөрөн»+д нь «мөр»+өнд-ээс түрүүлнэ
   if('аэоөуүи'.includes(s[0]))c.push(st+s[0]); // мөнгөө → мөнгө
   if(n>=3&&CO.includes(st[n-1])&&CO.includes(st[n-2]))for(const v of (isBack(st)?'аоуи':'эөүи'))c.push(st.slice(0,-1)+v+st.slice(-1));
+  if('ыи'.includes(s[0])&&st[n-1]==='г')for(const v of (isBack(st)?'ао':'эө'))c.push(st+v); // захиалгыг → захиалга, мөнгийг → мөнгө
+  if(nS&&n>=3&&'аэоө'.includes(st[n-1]))c.push(st.slice(0,-1)); // байранд → байр
   return c;
 }
 function word(w,D){

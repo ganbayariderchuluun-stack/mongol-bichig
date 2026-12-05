@@ -14,7 +14,7 @@ Copy-Item (Join-Path $root 'dist\office\MongolBichig.xlam') "$tmp\MongolBichig.x
 $js = @'
 const c=require(process.argv[2]+'/conv.js'),fs=require('fs');
 const ws=new Set(fs.readFileSync(process.argv[2]+'/spell/common-mn.txt','utf8').split('\n').filter(l=>!l.startsWith('#')).join(' ').split(/\s+/).filter(Boolean).map(w=>w.toLowerCase()));
-for(const w of 'гээд байсан санасан мэдэхгүй хэргийн хүүхдийн мөнгөө номоо ярьсан ажилласан сураад явна улсын хотын баатар хээр Монгол Улаанбаатар зыхтест сургуулийн ирээрэй байхаар'.split(' '))ws.add(w);
+for(const w of 'гээд байсан санасан мэдэхгүй хэргийн хүүхдийн мөнгөө номоо ярьсан ажилласан сураад явна улсын хотын баатар хээр Монгол Улаанбаатар зыхтест сургуулийн ирээрэй байхаар гэрээ гэрээний гэрээнд гэрээнээс түрээсийн байранд хугацаанд захиалгыг хариуцлагын мөнгийг мөрөнд нэгэнд дэлхийний таныг үнийн'.split(' '))ws.add(w);
 const out=[...ws].map(w=>w+'\t'+c.convert(w).map(p=>p.t).join(''));
 fs.writeFileSync(process.argv[3],out.join('\n'),'utf8');
 '@

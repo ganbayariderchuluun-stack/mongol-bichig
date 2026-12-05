@@ -378,7 +378,13 @@ End Function
 
 ' Ner ugiin undes: yag ter, +zoolnii temdeg, +nokhtsliin ekhnii egshig, geegdsen egshig (kherg -> khereg)
 Private Function NounStems(ByVal st As String, ByVal s As String) As Collection
-    Dim c As New Collection, n As Long, v As Variant, f As Long
+    Dim c As New Collection, n As Long, v As Variant, f As Long, nS As Boolean
+    ' -nd, -naas/-nees... (dald n). moront: "moron"+d ni "mor"+ond-oos turuulne
+    If CC(s, 1) = &H43D Then
+        f = CC(s, Len(s))
+        nS = (f = &H434 Or f = &H441)
+    End If
+    If nS Then c.Add st & ChrW(&H43D)
     c.Add st
     c.Add st & ChrW(&H44C)
     f = CC(s, 1)
@@ -394,6 +400,22 @@ Private Function NounStems(ByVal st As String, ByVal s As String) As Collection
                 c.Add Left$(st, n - 1) & ChrW(v(f)) & Right$(st, 1)
             Next f
         End If
+    End If
+    ' zakhialgyg -> zakhialga, mongiig -> mongo: -yg/-iin omno g-iin ard egshig geegdsen
+    f = CC(s, 1)
+    If (f = &H44B Or f = &H438) And n >= 1 Then
+        If CC(st, n) = &H433 Then
+            If IsBack(st) Then v = Array(&H430, &H43E) Else v = Array(&H44D, &H4E9)
+            c.Add st & ChrW(v(0))
+            c.Add st & ChrW(v(1))
+        End If
+    End If
+    ' bairand -> bair: n-tei nokhtsliin omnokh kholbokh egshig
+    If nS And n >= 3 Then
+        Select Case CC(st, n)
+        Case &H430, &H44D, &H43E, &H4E9
+            c.Add Left$(st, n - 1)
+        End Select
     End If
     Set NounStems = c
 End Function
