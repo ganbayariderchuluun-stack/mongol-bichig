@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chromebook дээр суулгах — {{name}}</title>
+<meta name="description" content="«Монгол бичиг» нэмэлтийг Chromebook дээрх Word, Excel (вэб)-д суулгах алхам алхмаар заавар.">
+<link rel="icon" href="assets/icon-32.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef0f6,#0f1220);--paper:light-dark(#fff,#181c2e);--ink:light-dark(#151826,#eceef6);--mute:light-dark(#5b6178,#9aa1bb);--band:light-dark(#1f2a5c,#141a3a);--gold:light-dark(#b5821b,#e2b553);--line:light-dark(#d7dae6,#2a3050)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
+header{background:var(--band);color:#fff;padding:clamp(24px,4vw,48px) max(5vw,16px) clamp(60px,7vw,84px)}
+.wrap{max-width:860px;margin-inline:auto}
+.back{color:#cfd4ee;font-size:14px;text-decoration:none}
+.back:hover{text-decoration:underline}
+h1{font:700 clamp(28px,4.2vw,42px)/1.1 Georgia,"Noto Serif",serif;margin:14px 0 10px;text-wrap:balance}
+header p{color:#cfd4ee;max-width:60ch;margin:0}
+main{padding:0 max(5vw,16px) 60px;margin-top:-44px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 22px;box-shadow:0 8px 30px rgb(0 0 0/.07);margin-bottom:16px}
+.card h2{margin:0 0 8px;font:600 19px/1.3 "Segoe UI",sans-serif}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.steps>li{counter-increment:s;position:relative;padding-left:66px}
+ol.steps>li::before{content:counter(s);position:absolute;left:18px;top:18px;width:34px;height:34px;border-radius:50%;background:var(--gold);color:#1b1f33;font:700 16px/34px "Segoe UI";text-align:center}
+ul{padding-left:20px;margin:8px 0}
+li{margin:4px 0}
+.muted{color:var(--mute);font-size:14.5px}
+.ui{display:inline-block;padding:0 7px;border:1px solid var(--line);border-radius:6px;background:light-dark(#f4f5fa,#22273d);font-size:14.5px;white-space:nowrap}
+.en{color:var(--mute);font-size:13.5px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border-radius:12px;background:#e2b553;color:#1b1f33;font-weight:700;text-decoration:none;margin:6px 0}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.note{border-left:4px solid var(--gold);padding:10px 14px;background:light-dark(#fbf6ea,#221f17);border-radius:0 10px 10px 0;margin:10px 0 0;font-size:15px}
+footer{text-align:center;color:var(--mute);font-size:13.5px;padding:24px}
+</style></head><body>
+<header><div class="wrap">
+  <a class="back" href="./">← Нүүр хуудас</a>
+  <h1>Chromebook дээр суулгах заавар</h1>
+  <p>Chromebook-д Windows-ийн суулгагч ажиллахгүй. Оронд нь Chrome хөтөч дээрх <b>Word, Excel (вэб хувилбар)</b>-т «Монгол бичиг» нэмэлтийг нэмнэ. Ойролцоогоор 5 минут болно.</p>
+</div></header>
+<main><div class="wrap">
+
+  <div class="card">
+    <h2>Танд хэрэгтэй зүйлс</h2>
+    <ul>
+      <li>Интернэтэд холбогдсон Chromebook ба <b>Chrome</b> хөтөч</li>
+      <li><b>Microsoft бүртгэл</b>. Үнэгүй бүртгэл хангалттай; outlook.com хаяг эсвэл Gmail хаягаараа үүсгэж болно. Word, Excel-ийн вэб хувилбар үнэгүй.</li>
+    </ul>
+    <p class="note">Play Store-оос суулгасан Word / Excel апп-д нэмэлт ажиллахгүй. Заавал <b>Chrome хөтөч дээр</b> office.com-оор орно.</p>
+  </div>
+
+  <ol class="steps">
+    <li class="card">
+      <h2>Нэмэлтийн файлыг татах</h2>
+      <p>Доорх товчийг дарна. <b>MongolBichig-manifest.xml</b> файл Chromebook-ийн <span class="ui">Татсан файлууд</span> <span class="en">(Downloads)</span> хавтсанд хадгалагдана.</p>
+      <a class="btn" href="download/MongolBichig-manifest.xml" download>manifest.xml татах</a>
+    </li>
+
+    <li class="card">
+      <h2>Word-ийг вэбээр нээх</h2>
+      <p>Chrome-оор <b>office.com</b> руу ороод Microsoft бүртгэлээрээ нэвтэрнэ. <span class="ui">Word</span> дээр дарж <span class="ui">Хоосон баримт</span> <span class="en">(Blank document)</span> нээнэ.</p>
+    </li>
+
+    <li class="card">
+      <h2>Нэмэлтийг байршуулах</h2>
+      <ul>
+        <li>Дээд цэсний <span class="ui">Нүүр</span> <span class="en">(Home)</span> табын баруун талд байгаа <span class="ui">Нэмэлтүүд</span> <span class="en">(Add-ins)</span> товчийг дарна.</li>
+        <li><span class="ui">Бусад нэмэлтүүд</span> <span class="en">(More Add-ins)</span>-ийг сонгоно.</li>
+        <li>Нээгдсэн цонхны <span class="ui">Миний нэмэлтүүд</span> <span class="en">(My Add-ins)</span> табыг дарна.</li>
+        <li>Баруун дээд буланд байгаа <span class="ui">Миний нэмэлтийг байршуулах</span> <span class="en">(Upload My Add-in)</span> дээр дарна.</li>
+        <li><span class="ui">Browse…</span> → <span class="ui">Татсан файлууд</span> → <b>MongolBichig-manifest.xml</b> → <span class="ui">Upload</span>.</li>
+      </ul>
+      <p class="muted">Цэсний нэр таны Office-ийн хэлнээс хамаарч монгол эсвэл англиар (хаалтанд бичсэнээр) харагдана.</p>
+    </li>
+
+    <li class="card">
+      <h2>«Монгол бичиг» табыг ашиглах</h2>
+      <p>Дээд цэсэнд <span class="ui">Монгол бичиг</span> таб гарна. Тэнд хоёр товч бий:</p>
+      <ul>
+        <li><span class="ui">Хөрвүүлэх</span>: баримтаас кирилл текстээ сонгоод дарахад монгол бичиг болно.</li>
+        <li><span class="ui">Самбар</span>: баруун талд самбар нээгдэнэ. Тэнд текст бичиж хөрвүүлээд <span class="ui">Баримтад оруулах</span> дарна. <span class="ui">Зөв бичиг</span> табаар кирилл текстийн алдааг шалгана.</li>
+      </ul>
+    </li>
+
+    <li class="card">
+      <h2>Лицензээ идэвхжүүлэх</h2>
+      <p>Эхний {{trialDays}} хоног үнэгүй туршина. Дараа нь <span class="ui">Самбар</span>-ын доод талын <b>Лиценз</b> хэсэгт лиценз авахдаа өгсөн Gmail хаягаа бичээд <span class="ui">Код илгээх</span> дарна. Имэйлд ирсэн 6 оронтой кодыг оруулна. Офлайн түлхүүртэй бол <span class="ui">Офлайн түлхүүр оруулах</span> хэсэгт буулгана.</p>
+    </li>
+  </ol>
+
+  <div class="card">
+    <h2>Excel-д</h2>
+    <p>office.com → <span class="ui">Excel</span> → баримт нээгээд 3–5-р алхмыг яг адилхан давтана. Excel-д нүднүүдээ сонгоод <span class="ui">Хөрвүүлэх</span> дарна.</p>
+  </div>
+
+  <div class="card">
+    <h2>Асуудал гарвал</h2>
+    <ul>
+      <li><b>«Нэмэлтүүд» товч харагдахгүй байна.</b> Цонхоо томруулна уу, эсвэл <span class="ui">Оруулах</span> <span class="en">(Insert)</span> табаас хайна уу. Сургууль, байгууллагын бүртгэлд админ нэмэлтийг хаасан байж болно. Тэр үед хувийн Microsoft бүртгэлээр нэвтэрнэ.</li>
+      <li><b>Нэмэлт алга болсон.</b> Хөтчийн өгөгдлийг (cookie, кэш) цэвэрлэсний дараа ингэж болно. 3-р алхмыг дахин хийгээд, лицензээ Gmail-ээр дахин идэвхжүүлнэ.</li>
+      <li><b>Баримт доторх монгол бичиг дөрвөлжин хайрцаг болж харагдана.</b> Энэ нь Chromebook-д тухайн фонт байхгүйгээс болно. Текст өөрөө зөв хадгалагдсан тул Windows компьютер дээр нээхэд зөв харагдана.</li>
+      <li><b>Өөр Chromebook / хөтөч дээр ашиглах.</b> Нэг лицензийг заасан тооны төхөөрөмжид ашиглана. Хуучин төхөөрөмжөөсөө <span class="ui">Энэ төхөөрөмжөөс хасах</span> дарж чөлөөлнө.</li>
+    </ul>
+  </div>
+
+</div></main>
+<footer>© {{publisher}} · {{name}} v{{version}}</footer>
+</body></html>

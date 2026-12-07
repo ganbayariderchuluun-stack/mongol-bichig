@@ -80,10 +80,12 @@ let manifest = fs.readFileSync(path.join(ROOT, 'addin', 'manifest.template.xml')
 fs.writeFileSync(path.join(OUT, 'manifest.xml'), manifest);
 fs.copyFileSync(path.join(OUT, 'manifest.xml'), path.join(OUT, 'download', 'MongolBichig-manifest.xml'));
 
-// Нүүр / татах хуудас
-const page = fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8')
-  .replace(/{{(\w+)}}/g, (m, k) => html(k in productPublic ? productPublic[k] : (P[k] ?? '')));
-fs.writeFileSync(path.join(OUT, 'index.html'), page);
+// Нүүр / татах хуудас, зааврууд (site/*.html)
+for (const f of fs.readdirSync(path.join(ROOT, 'site')).filter(f => f.endsWith('.html'))) {
+  const page = fs.readFileSync(path.join(ROOT, 'site', f), 'utf8')
+    .replace(/{{(\w+)}}/g, (m, k) => html(k in productPublic ? productPublic[k] : (P[k] ?? '')));
+  fs.writeFileSync(path.join(OUT, f), page);
+}
 fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n/addin/*\n  Cache-Control: no-cache\n/addin/dict/*\n  ! Cache-Control\n  Cache-Control: public, max-age=604800\n/addin/fonts/*\n  ! Cache-Control\n  Cache-Control: public, max-age=2592000\n/manifest.xml\n  Cache-Control: no-cache\n');
 
 // Суулгагч бэлэн бол татах хавтсанд хуулна
