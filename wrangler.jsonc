@@ -1,0 +1,9 @@
+// Cloudflare Workers (static assets) — dist/web-ийг сайт болгон тавина.
+// Cloudflare-ийн Build тохиргоо: Build command = node build/build-web.js, Deploy command = npx wrangler deploy
+{
+  "name": "mongol-bichig",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist/web"
+  }
+}
