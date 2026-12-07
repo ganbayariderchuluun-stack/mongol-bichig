@@ -16,7 +16,9 @@ button:hover:not(:disabled){border-color:var(--gold)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-textarea,input[type=text]{width:100%;font:14px/1.45 "Segoe UI",sans-serif;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);resize:vertical}
+.row.nowrap{flex-wrap:nowrap}.row.nowrap input{flex:1}.row.nowrap button{flex:none}
+#licBox details{margin-top:10px}
+textarea,input[type=text],input[type=email]{width:100%;font:14px/1.45 "Segoe UI",sans-serif;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);resize:vertical}
 #src{min-height:90px}
 #out{writing-mode:vertical-lr;font:24px/1.6 "Mongolian Baiti","Noto Sans Mongolian",sans-serif;height:200px;overflow-x:auto;overflow-y:hidden;padding:8px;margin:8px 0;border-radius:8px;background:#fbf8f1;border:1px solid var(--line);white-space:pre-wrap}
 #out .guess{color:var(--gold)}

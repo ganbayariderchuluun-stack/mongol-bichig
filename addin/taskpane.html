@@ -56,10 +56,22 @@
     <h2>Лиценз</h2>
     <p id="licText"></p>
     <div id="buy" class="buy" hidden></div>
-    <div id="keyForm">
-      <textarea id="key" spellcheck="false" placeholder="Лицензийн түлхүүрээ энд буулгана уу"></textarea>
-      <div class="row" style="margin-top:6px"><button class="pri" id="act">Идэвхжүүлэх</button></div>
+    <div id="onlineForm" hidden>
+      <p class="note">Лиценз худалдан авахдаа өгсөн Gmail хаягаа бичнэ үү:</p>
+      <div class="row nowrap"><input type="email" id="email" autocomplete="email" placeholder="нэр@gmail.com"><button id="sendCode">Код илгээх</button></div>
+      <div id="codeRow" hidden>
+        <p class="note" style="margin-top:8px">Имэйлд ирсэн 6 оронтой код:</p>
+        <div class="row nowrap"><input type="text" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="000000"><button class="pri" id="actOnline">Идэвхжүүлэх</button></div>
+      </div>
     </div>
+    <div class="row" id="onlineActions" hidden><button id="refresh">Шинэчлэх</button><button id="release">Энэ төхөөрөмжөөс хасах</button></div>
+    <details id="keyDet">
+      <summary>Офлайн түлхүүр оруулах</summary>
+      <div id="keyForm">
+        <textarea id="key" spellcheck="false" placeholder="Лицензийн түлхүүрээ энд буулгана уу"></textarea>
+        <div class="row" style="margin-top:6px"><button class="pri" id="act">Идэвхжүүлэх</button></div>
+      </div>
+    </details>
     <div class="row" id="licActions" hidden><button id="deact">Лицензийг энэ компьютерээс устгах</button></div>
   </section>
 </main>

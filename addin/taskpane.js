@@ -11,15 +11,24 @@ function say(text, kind) {
 async function refreshLicense() {
   const st = await MBLicense.status();
   const badge = $('badge'), lt = $('licText'), buy = $('buy');
+  const online = !!MBLicense.server(), mb2 = st.kind === 'MB2';
   document.body.classList.toggle('locked', !st.canUse);
-  $('licActions').hidden = !(st.state === 'licensed' || st.state === 'expired');
-  $('keyForm').hidden = st.state === 'licensed';
+  // MB1 (офлайн түлхүүр): «устгах»; MB2 (Gmail): «Шинэчлэх» / «Энэ төхөөрөмжөөс хасах»
+  $('licActions').hidden = !(!mb2 && (st.state === 'licensed' || st.state === 'expired'));
+  $('onlineActions').hidden = !mb2;
+  $('onlineForm').hidden = !online || st.state === 'licensed' || mb2;
+  $('keyDet').hidden = st.state === 'licensed' || st.state === 'stale';
+  if (!online) $('keyDet').open = true;   // сервергүй үед офлайн түлхүүр л байна
   buy.textContent = [P.priceYear && 'Жилийн лиценз: ' + P.priceYear, P.contactPhone && 'Утас: ' + P.contactPhone, P.contactEmail && 'Имэйл: ' + P.contactEmail].filter(Boolean).join(' · ');
   buy.hidden = st.state === 'licensed' || !buy.textContent;
   if (st.state === 'licensed') {
     badge.textContent = 'Лицензтэй';
     badge.className = 'badge ok';
     lt.innerHTML = '<b>' + esc(st.name) + '</b><br>' + esc(st.expires) + ' хүртэл хүчинтэй (' + st.daysLeft + ' хоног үлдсэн).';
+  } else if (st.state === 'stale') {
+    badge.textContent = 'Лицензээ шалгана уу';
+    badge.className = 'badge bad';
+    lt.innerHTML = '<b>' + esc(st.name) + '</b>: 30 хоногоос дээш интернэтгүй байсан тул лицензээ шалгах шаардлагатай. Интернэтэд холбогдоод «Шинэчлэх» дарна уу.';
   } else if (st.state === 'trial') {
     badge.textContent = 'Туршилт: ' + st.daysLeft + ' хоног үлдсэн';
     badge.className = 'badge';
@@ -27,12 +36,13 @@ async function refreshLicense() {
   } else if (st.state === 'expired') {
     badge.textContent = 'Лицензийн хугацаа дууссан';
     badge.className = 'badge bad';
-    lt.innerHTML = '<b>' + esc(st.name) + '</b>-ийн лиценз ' + esc(st.expires) + '-нд дууссан. Сунгасан шинэ түлхүүрээ доор оруулна уу.';
-    $('keyForm').hidden = false;
+    lt.innerHTML = '<b>' + esc(st.name) + '</b>-ийн лиценз ' + esc(st.expires) + '-нд дууссан. ' +
+      (mb2 ? 'Сунгасны дараа «Шинэчлэх» дарна уу.' : 'Сунгасан шинэ түлхүүрээ доор оруулна уу.');
+    if (!mb2) $('keyDet').open = true;
   } else {
     badge.textContent = 'Туршилт дууссан';
     badge.className = 'badge bad';
-    lt.textContent = 'Үнэгүй туршилтын хугацаа дууслаа. Лицензийн түлхүүрээ доор оруулна уу.';
+    lt.textContent = 'Үнэгүй туршилтын хугацаа дууслаа. ' + (online ? 'Gmail хаягаараа идэвхжүүлнэ үү.' : 'Лицензийн түлхүүрээ доор оруулна уу.');
   }
   return st;
 }
@@ -190,5 +200,61 @@ Office.onReady(async info => {
     await refreshLicense();
     say('Лицензийг энэ компьютерээс устгалаа.');
   };
+
+  // Онлайн (Gmail) лиценз
+  const busy = (on, ...ids) => ids.forEach(i => { $(i).disabled = on; });
+  $('sendCode').onclick = async () => {
+    const em = $('email').value.trim();
+    if (em.indexOf('@') < 1) { $('email').focus(); return say('Gmail хаягаа бичнэ үү.', 'bad'); }
+    busy(true, 'sendCode'); say('Түр хүлээнэ үү…');
+    const r = await MBLicense.sendCode(em);
+    busy(false, 'sendCode');
+    if (r.status !== 200) return say(r.error, 'bad');
+    localStorage.setItem('mb.email', em);
+    $('codeRow').hidden = false; $('code').value = ''; $('code').focus();
+    say(em + ' хаяг руу код илгээлээ. Имэйлээ (Spam хавтсыг ч) шалгана уу.', 'ok');
+  };
+  $('email').onkeydown = e => { if (e.key === 'Enter') $('sendCode').click(); };
+  $('actOnline').onclick = async () => {
+    busy(true, 'actOnline'); say('Түр хүлээнэ үү…');
+    try {
+      const r = await MBLicense.activateOnline($('email').value, $('code').value);
+      if (r.status !== 200) return say(r.error, 'bad');
+      $('codeRow').hidden = true;
+      await refreshLicense();
+      say('Идэвхжлээ. Баярлалаа!', 'ok');
+    } catch (e) { say(e.message || String(e), 'bad'); }
+    finally { busy(false, 'actOnline'); }
+  };
+  $('code').onkeydown = e => { if (e.key === 'Enter') $('actOnline').click(); };
+  $('refresh').onclick = async () => {
+    busy(true, 'refresh', 'release'); say('Түр хүлээнэ үү…');
+    const r = await MBLicense.refresh().catch(e => ({ code: 2, error: e.message }));
+    busy(false, 'refresh', 'release');
+    await refreshLicense();
+    if (r.code === 0) say('Лиценз шинэчлэгдлээ.', 'ok');
+    else if (r.code === 3) say(r.error || 'Энэ төхөөрөмжийн лиценз цуцлагдсан байна.', 'bad');
+    else say(r.error || 'Шинэчилж чадсангүй.', 'bad');
+  };
+  // Office Add-in-д confirm() ажилладаггүй — хоёр дахь даралтаар баталгаажуулна
+  let relArmed = 0;
+  $('release').onclick = async () => {
+    if (Date.now() - relArmed > 8000) {
+      relArmed = Date.now();
+      $('release').textContent = 'Тийм, хасах';
+      setTimeout(() => { if (Date.now() - relArmed >= 8000) $('release').textContent = 'Энэ төхөөрөмжөөс хасах'; }, 8100);
+      return say('Энэ төхөөрөмжөөс лицензийг хасах бол дахин дарна уу. Дараа нь өөр компьютер дээр идэвхжүүлж болно.');
+    }
+    relArmed = 0; $('release').textContent = 'Энэ төхөөрөмжөөс хасах';
+    busy(true, 'refresh', 'release'); say('Түр хүлээнэ үү…');
+    const r = await MBLicense.release();
+    busy(false, 'refresh', 'release');
+    await refreshLicense();
+    say(r.status === 200 ? 'Энэ төхөөрөмжөөс хаслаа.' : r.error, r.status === 200 ? 'ok' : 'bad');
+  };
+  $('email').value = localStorage.getItem('mb.email') || '';
+
   await refreshLicense();
+  // Онлайн лицензийг өдөрт нэг удаа чимээгүй шинэчилнэ (админ сунгасан хугацааг татна)
+  MBLicense.dailyRefresh().then(r => { if (r.code === 0 || r.code === 3) refreshLicense(); }).catch(() => {});
 });

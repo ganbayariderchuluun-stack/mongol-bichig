@@ -15,7 +15,7 @@ if (todo.length) console.warn('АНХААР: product.json-д бөглөөгүй 
 const pub = (k, fallback) => (P[k] && !String(P[k]).startsWith('TODO')) ? P[k] : fallback;
 
 // product.js — хуудсуудад харагдах борлуулагчийн мэдээлэл
-const productPublic = { name: P.name, version: P.version, publisher: pub('publisher', ''), contactPhone: pub('contactPhone', ''), contactEmail: pub('contactEmail', ''), priceYear: pub('priceYear', '') };
+const productPublic = { name: P.name, version: P.version, publisher: pub('publisher', ''), contactPhone: pub('contactPhone', ''), contactEmail: pub('contactEmail', ''), priceYear: pub('priceYear', ''), licenseServer: pub('licenseServer', '') };
 const productJs = 'window.MB_PRODUCT=' + JSON.stringify(productPublic) + ';\n';
 
 // Add-in
@@ -32,7 +32,9 @@ fs.mkdirSync(path.join(OUT, 'addin', 'dict'), { recursive: true });
 for (const f of ['mn_MN.aff', 'mn_MN.dic', 'README_mn_MN.txt', 'lppl.txt'])
   fs.copyFileSync(path.join(ROOT, 'third_party', 'mn_MN', f), path.join(OUT, 'addin', 'dict', f));
 const pubKey = JSON.parse(fs.readFileSync(path.join(ROOT, 'license', 'license-pub.json'), 'utf8'));
-fs.writeFileSync(path.join(OUT, 'addin', 'license-pub.js'), 'window.MB_PUB=' + JSON.stringify(pubKey) + ';\n');
+// MB_PUB = үндсэн (офлайн MB1) түлхүүр, MB_SERVER_PUB = онлайн лицензийн сервер (MB2)
+const serverPub = JSON.parse(fs.readFileSync(path.join(ROOT, 'license', 'server-pub.json'), 'utf8'));
+fs.writeFileSync(path.join(OUT, 'addin', 'license-pub.js'), 'window.MB_PUB=' + JSON.stringify(pubKey) + ';\nwindow.MB_SERVER_PUB=' + JSON.stringify(serverPub) + ';\n');
 fs.writeFileSync(path.join(OUT, 'addin', 'product.js'), productJs);
 
 // Дүрс

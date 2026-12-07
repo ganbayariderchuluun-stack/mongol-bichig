@@ -55,7 +55,11 @@ node tools/keygen.js check <түлхүүр>
 3. `product.json` → `licenseServer` = серверийн https хаяг, дараа нь `build.ps1`.
 4. Админ: `https://<сервер>/admin` — Gmail нэмэх (хугацаа, компьютерийн тоо), «+12 сар» сунгах, компьютер хасах, устгах.
 
-Токен: `MB2|gmail|дуусах|компьютерийн код|интернэтгүй хүчинтэй огноо` + серверийн ECDSA гарын үсэг; өөр компьютерт хуулбал хүчингүй. Компьютерийн код = SHA256(`MBDEV|` + системийн дискийн serial + `|` + COMPUTERNAME)-ийн эхний 8 байт (C# `Lic.DeviceId` = VBA `MB_DeviceId`). Тест: `node tools/license-server-test.js` (~2.5 мин). Тестэд `MB_LICENSE_SERVER=http://127.0.0.1:порт` орчны хувьсагчаар MongolSpell.exe-г локал сервер рүү чиглүүлнэ (`/lic-info <файл>`, `/lic-code`, `/lic-activate`, `/lic-refresh`). Office Add-in (вэб) одоогоор зөвхөн офлайн (MB1) түлхүүр танина.
+Токен: `MB2|gmail|дуусах|компьютерийн код|интернэтгүй хүчинтэй огноо` + серверийн ECDSA гарын үсэг; өөр компьютерт хуулбал хүчингүй. Компьютерийн код = SHA256(`MBDEV|` + системийн дискийн serial + `|` + COMPUTERNAME)-ийн эхний 8 байт (C# `Lic.DeviceId` = VBA `MB_DeviceId`). Тест: `node tools/license-server-test.js` (~2.5 мин). Тестэд `MB_LICENSE_SERVER=http://127.0.0.1:порт` орчны хувьсагчаар MongolSpell.exe-г локал сервер рүү чиглүүлнэ (`/lic-info <файл>`, `/lic-code`, `/lic-activate`, `/lic-refresh`). Office Add-in (вэб) ч Gmail-ээр идэвхжүүлнэ: хөтөчид компьютерийн код авах боломжгүй тул санамсаргүй 16 hex кодыг `localStorage`-д (`mb.device`) хадгална — хөтөч бүр нэг «компьютер»-т тооцогдоно (хөтчийн өгөгдлийг цэвэрлэвэл шинэ төхөөрөмж болно, админаас хуучныг нь хасна). Хөтчийн нэр серверт «Chromebook (вэб)», «Windows (вэб)» гэх мэтээр бичигдэнэ.
+
+### Chromebook
+
+`MongolBichig-Setup.exe`, VBA нэмэлт, MongolSpell.exe нь зөвхөн Windows-д ажиллана. Chromebook (ChromeOS)-д Office-ийн вэб хувилбар (Word/Excel for the web) л байдаг тул тэнд **Office Add-in** ашиглана: самбар (Хөрвүүлэх, Зөв бичиг, Лиценз — Gmail эсвэл офлайн түлхүүр, өдөрт нэг удаа автомат шинэчлэл). Нөхцөл: `dist/web`-ийг `baseUrl`-д байршуулах, `product.json` `licenseServer` бөглөх; хэрэглэгч Word for the web → Insert → Add-ins → Upload My Add-in → `manifest.xml`. Баримтын фонт `Mongolian Baiti` хэвээр (Windows-д нээхэд зөв харагдана); Chromebook-д энэ фонт байхгүй тул хөтөч өөр монгол фонтоор (Noto Sans Mongolian гэх мэт) орлуулна — жинхэнэ Chromebook дээр шалгаагүй.
 
 ## Шинэ хувилбар гаргах (автомат шинэчлэл)
 
