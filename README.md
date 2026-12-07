@@ -61,6 +61,19 @@ node tools/keygen.js check <түлхүүр>
 
 Токен: `MB2|gmail|дуусах|компьютерийн код|интернэтгүй хүчинтэй огноо` + серверийн ECDSA гарын үсэг; өөр компьютерт хуулбал хүчингүй. Компьютерийн код = SHA256(`MBDEV|` + системийн дискийн serial + `|` + COMPUTERNAME)-ийн эхний 8 байт (C# `Lic.DeviceId` = VBA `MB_DeviceId`). Тест: `node tools/license-server-test.js` (~2.5 мин). Тестэд `MB_LICENSE_SERVER=http://127.0.0.1:порт` орчны хувьсагчаар MongolSpell.exe-г локал сервер рүү чиглүүлнэ (`/lic-info <файл>`, `/lic-code`, `/lic-activate`, `/lic-refresh`). Office Add-in (вэб) ч Gmail-ээр идэвхжүүлнэ: хөтөчид компьютерийн код авах боломжгүй тул санамсаргүй 16 hex кодыг `localStorage`-д (`mb.device`) хадгална — хөтөч бүр нэг «компьютер»-т тооцогдоно (хөтчийн өгөгдлийг цэвэрлэвэл шинэ төхөөрөмж болно, админаас хуучныг нь хасна). Хөтчийн нэр серверт «Chromebook (вэб)», «Windows (вэб)» гэх мэтээр бичигдэнэ.
 
+### Үгийн санг хэрэглэгчийн саналаар баяжуулах
+
+1. Хэрэглэгч Add-in-ийн самбараас үг санал болгоно (лицензийн сервер тохируулсан үед л харагдана):
+   - «Бичиж хөрвүүлэх» хэсэгт буруу хөрвүүлсэн үг дээр дарна → «Үгийн санд санал болгох» нээгдэж, кирилл үг болон автомат хөрвүүлэлт бөглөгдөнө. Хэрэглэгч монгол бичгийг засна, эсвэл хоосон орхино.
+   - «Зөв бичиг»-ийн үр дүнд «Санал болгох» дарна → тухайн үгийг зөв гэж санал болгоно.
+   - Сервер: `POST /api/suggest` (IP тутамд цагт 60, хүлээгдэж буй нь ≤5000). Gmail лицензтэй бол хэнээс ирснийг харуулна, бусад нь «зочин».
+2. Админ `https://<сервер>/admin` → «Үгийн сан»: Батлах / Татгалзах / Засах / Устгах. «Шууд нэмэх»-ээр өөрөө гараас үг нэмнэ. Хадгалагдах газар: `DATA_DIR/words.json`.
+3. «Батлагдсаныг татах (JSON)» → `node tools/words-import.js mongol-bichig-words-YYYY-MM-DD.json` (эхлээд `--dry`).
+   - Хөрвүүлэлтийн үгс `dict/script-manual.tsv`-д нэмэгдэнэ. Байгаа гар засвартай зөрвөл дарж бичихгүй, анхааруулна.
+   - Зөв бичгийн үгс `spell/extra-mn.txt`-д нэмэгдэнэ. mn_MN толь LPPL тул өөрчлөхгүй; энэ жагсаалтыг Add-in болон MongolSpell.exe хоёулаа ачаална.
+   - Дараа нь `conv-dict.js`-ийг дахин үүсгэнэ.
+4. `node build/build-web.js` (Add-in), `build.ps1` (Word/Excel, суулгагч) → commit → шинэ хувилбар. Ингэснээр бүх хэрэглэгчид хүрнэ.
+
 ### Chromebook
 
 `MongolBichig-Setup.exe`, VBA нэмэлт, MongolSpell.exe нь зөвхөн Windows-д ажиллана. Chromebook (ChromeOS)-д Office-ийн вэб хувилбар (Word/Excel for the web) л байдаг тул тэнд **Office Add-in** ашиглана: самбар (Хөрвүүлэх, Зөв бичиг, Лиценз — Gmail эсвэл офлайн түлхүүр, өдөрт нэг удаа автомат шинэчлэл). Нөхцөл: `dist/web`-ийг `baseUrl`-д байршуулах, `product.json` `licenseServer` бөглөх; хэрэглэгч Word for the web → Insert → Add-ins → Upload My Add-in → `manifest.xml`. Баримтын фонт `Mongolian Baiti` хэвээр (Windows-д нээхэд зөв харагдана); Chromebook-д энэ фонт байхгүй тул хөтөч өөр монгол фонтоор (Noto Sans Mongolian гэх мэт) орлуулна — жинхэнэ Chromebook дээр шалгаагүй.
@@ -110,6 +123,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `spell/` | Зөв бичгийн хөдөлгүүр: `hunspell.js` (JS), `MongolSpell.cs` (C# туслах цонх) |
 | `third_party/mn_MN/` | mn_MN Hunspell толь (LPPL 1.3, өөрчлөхгүй) |
 | `third_party/noto-mongolian/` | Noto Sans Mongolian вэб фонт (SIL OFL 1.1) |
+| `spell/extra-mn.txt` | Зөв бичгийн нэмэлт үгс (хэрэглэгчийн саналаар баталсан; `tools/words-import.js`) |
 | `tools/spelltest.js` | Толины ~7.9 сая үүсгэсэн хэлбэрийг таних, санал болгох тест |
 | `tools/autocorrect-gen.js` | Түгээмэл алдааны жагсаалт `autocorrect/mn-autocorrect.txt` үүсгэнэ (толинд буруу, эхний санал нь яг тэр үг, давхцалгүй) |
 | `tools/spellparity.js` | C# ба JS хөдөлгүүр ижил үр дүн өгөх эсэх (build.ps1 ажиллуулна) |

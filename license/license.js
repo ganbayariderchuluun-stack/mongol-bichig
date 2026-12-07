@@ -149,13 +149,21 @@
     return r;
   }
 
+  // Үгийн санд үг санал болгох: {kind:'conv'|'spell', cyr, mn, note}. Лицензтэй бол түлхүүрийг хавсаргана (админд хэнээс ирснийг харуулна).
+  async function suggest(word, store) {
+    store = st0(store);
+    const key = store.getItem(K_LIC) || '';
+    const k = key ? await verifyKey(key, null, store).catch(() => null) : null;
+    return post('/api/suggest', { ...word, token: k && k.ok && k.kind === 'MB2' ? key : '' });
+  }
+
   function deviceName() {
     const ua = (root.navigator && root.navigator.userAgent) || '';
     const os = /CrOS/.test(ua) ? 'Chromebook' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Linux/.test(ua) ? 'Linux' : 'Хөтөч';
     return os + ' (вэб)';
   }
 
-  const api = { verifyKey, status, activate, deactivate, deviceId, sendCode, activateOnline, refresh, dailyRefresh, release, server, TRIAL_DAYS };
+  const api = { verifyKey, status, activate, deactivate, deviceId, sendCode, activateOnline, refresh, dailyRefresh, release, suggest, server, TRIAL_DAYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MBLicense = api;
 })(typeof window !== 'undefined' ? window : globalThis);

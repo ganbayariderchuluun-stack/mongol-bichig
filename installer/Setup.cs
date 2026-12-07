@@ -132,6 +132,7 @@ static class Setup
             Extract("mongol-script.txt", Path.Combine(InstallDir, "mongol-script.txt")); // монгол бичгийн үгийн сан (Wiktionary CC BY-SA 4.0 + гараар)
             foreach (var f in new[] { "mn_MN.aff", "mn_MN.dic", "README_mn_MN.txt", "lppl.txt" })
                 ExtractGz("dict/" + f + ".gz", Path.Combine(InstallDir, @"dict\" + f));
+            Extract("extra-mn.txt", Path.Combine(InstallDir, @"dict\extra-mn.txt")); // хэрэглэгчийн саналаар баталсан нэмэлт үгс
         }
 
         if (word)

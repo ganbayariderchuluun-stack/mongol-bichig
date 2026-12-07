@@ -37,7 +37,7 @@
     <h2>Бичиж хөрвүүлэх</h2>
     <textarea id="src" spellcheck="false" placeholder="Кирилл текстээ энд бичнэ үү"></textarea>
     <div id="out" lang="mn-Mong" aria-live="polite"></div>
-    <p class="note">Шар өнгөтэй үгийг дүрмээр таамагласан тул шалгана уу.</p>
+    <p class="note">Шар өнгөтэй үгийг дүрмээр таамагласан тул шалгана уу.<span class="sug-link" hidden> Буруу хөрвүүлсэн үг байвал түүн дээр дарж <a href="#" id="sugOpen">санал болгоно уу</a>.</span></p>
     <div class="row"><button class="pri" id="ins">Баримтад оруулах</button><button id="copy">Хуулах</button></div>
   </section>
   </div>
@@ -49,6 +49,20 @@
       <summary>Өөрийн үгийн сан</summary>
       <p class="note">Мөр бүрт <b>кирилл = монгол</b> гэж бичнэ. Энэ компьютерт хадгалагдана.</p>
       <textarea id="dict" spellcheck="false" placeholder="ээж = ᠡᠵᠢ"></textarea>
+    </details>
+  </section>
+
+  <section id="sugBox" hidden>
+    <details id="sugDet">
+      <summary>Үгийн санд санал болгох</summary>
+      <p class="note">Буруу хөрвүүлсэн эсвэл зөв бичгийн толинд байхгүй үгийг илгээнэ үү. Шалгаж баталсны дараа дараагийн шинэчлэлээр бүх хэрэглэгчид хүрнэ.</p>
+      <div class="sug-grid">
+        <label>Төрөл<select id="sugKind"><option value="conv">Хөрвүүлэлт (кирилл → монгол бичиг)</option><option value="spell">Зөв бичиг (энэ үг зөв)</option></select></label>
+        <label>Кирилл үг<input type="text" id="sugCyr" spellcheck="false" maxlength="40" placeholder="ээж"></label>
+        <label id="sugMnL">Монгол бичиг <span class="note">(автоматаар бөглөнө — буруу бол засна уу, мэдэхгүй бол хоосон орхино)</span><input type="text" id="sugMn" class="mong-in" lang="mn-Mong" spellcheck="false" maxlength="80"><span id="sugMnView" class="mong-view" lang="mn-Mong" aria-hidden="true"></span></label>
+        <label>Тайлбар <span class="note">(заавал биш)</span><input type="text" id="sugNote" maxlength="200" placeholder="жишээ: зөв бичлэг нь …, утга нь …"></label>
+      </div>
+      <div class="row" style="margin-top:6px"><button class="pri" id="sugSend">Илгээх</button></div>
     </details>
   </section>
 

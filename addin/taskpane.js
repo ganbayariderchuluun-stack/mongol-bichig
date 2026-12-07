@@ -47,10 +47,39 @@ async function refreshLicense() {
   return st;
 }
 
+// convert()-ийн хэсгүүд нь энэ regex-ийн тэмдэгтүүдтэй нэг нэгээр тохирно — үг бүрийн кирилл эхийг хадгална
+let outSrc = [];
 function preview() {
-  const parts = convert($('src').value, MBApp.userDict());
-  $('out').innerHTML = parts.map(x => x.k === 'guess' ? '<span class="guess">' + esc(x.t) + '</span>' : esc(x.t)).join('');
+  const src = $('src').value, parts = convert(src, MBApp.userDict());
+  outSrc = src.match(/[А-Яа-яЁёӨөҮү]+|[0-9]|[\s\S]/g) || [];
+  $('out').innerHTML = parts.map((x, i) => x.k === 'p' ? esc(x.t)
+    : '<span data-i="' + i + '"' + (x.k === 'guess' ? ' class="guess"' : '') + '>' + esc(x.t) + '</span>').join('');
   return parts.map(x => x.t).join('');
+}
+
+// ---------------------------------------------------------------- Үг санал болгох
+// Оруулах талбарт монгол бичиг хэвтээ (эргэсэн) харагддаг тул доор нь босоогоор харуулна; _ = U+202F, ~ = U+180E
+function sugView() { $('sugMnView').textContent = $('sugMn').value.replace(/_/g, ' ').replace(/~/g, '᠎'); }
+function convWord(cyr) { return convert(cyr, MBApp.userDict()).map(x => x.t).join(''); }
+function openSuggest(kind, cyr, mn) {
+  $('sugDet').open = true;
+  $('sugKind').value = kind;
+  $('sugCyr').value = cyr || '';
+  $('sugMn').value = kind === 'conv' ? (mn !== undefined ? mn : cyr ? convWord(cyr) : '') : '';
+  $('sugMnL').hidden = kind !== 'conv';
+  sugView();
+  $('sugBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  (cyr ? $('sugMn') : $('sugCyr')).focus();
+}
+async function sendSuggest() {
+  const kind = $('sugKind').value, cyr = $('sugCyr').value.trim().toLowerCase();
+  if (!/^[а-яёөү]+(-[а-яёөү]+)*$/.test(cyr)) { $('sugCyr').focus(); return say('Кирилл үгээ нэг үгээр бичнэ үү.', 'bad'); }
+  $('sugSend').disabled = true; say('Илгээж байна…');
+  const r = await MBLicense.suggest({ kind, cyr, mn: kind === 'conv' ? $('sugMn').value.trim() : '', note: $('sugNote').value.trim() });
+  $('sugSend').disabled = false;
+  if (r.status !== 200) return say(r.error, 'bad');
+  say(r.state === 'approved' ? '«' + cyr + '» аль хэдийн батлагдсан байна — дараагийн шинэчлэлээр орно.' : '«' + cyr + '»-г илгээлээ. Баярлалаа!', 'ok');
+  $('sugCyr').value = ''; $('sugMn').value = ''; $('sugNote').value = ''; sugView();
 }
 
 async function run(whole) {
@@ -93,7 +122,8 @@ function renderSpell() {
       (it.fix ? '<span class="sp-fix">→ ' + esc(it.fix) + '</span>' : '') + '</div>' +
       '<div class="sp-ctx">' + esc(it.ctx[0]) + '<mark>' + esc(it.ctx[1]) + '</mark>' + esc(it.ctx[2]) + '</div>' +
       '<div class="sp-sugg">' + (it.sugg.length ? it.sugg.map(s => '<button data-s="' + esc(s) + '"' + (it.fix === s ? ' class="on"' : '') + '>' + esc(s) + '</button>').join('') : '<span class="note">Санал олдсонгүй — доор зөвийг нь бичнэ үү.</span>') + '</div>' +
-      '<div class="sp-act"><input type="text" placeholder="Өөр үг…" value="' + esc(it.custom || '') + '"><button data-a="ok">Солих</button><button data-a="skip">' + (it.skip ? 'Буцаах' : 'Алгасах') + '</button><button data-a="add" title="Энэ үгийг зөв гэж тэмдэглэж, дахин алдаа гэж харуулахгүй">Толинд нэмэх</button></div>';
+      '<div class="sp-act"><input type="text" placeholder="Өөр үг…" value="' + esc(it.custom || '') + '"><button data-a="ok">Солих</button><button data-a="skip">' + (it.skip ? 'Буцаах' : 'Алгасах') + '</button><button data-a="add" title="Энэ үгийг зөв гэж тэмдэглэж, дахин алдаа гэж харуулахгүй">Толинд нэмэх</button>' +
+      (MBLicense.server() ? '<button data-a="sug" title="Энэ үг зөв бол үндсэн толинд нэмэхийг санал болгоно">Санал болгох</button>' : '') + '</div>';
     li.querySelector('.sp-sugg').onclick = e => {
       const s = e.target.dataset && e.target.dataset.s;
       if (s === undefined) return;
@@ -111,6 +141,8 @@ function renderSpell() {
       renderSpell();
       say('«' + it.word + '» толинд нэмэгдлээ.', 'ok');
     };
+    const sug = li.querySelector('[data-a=sug]');
+    if (sug) sug.onclick = () => openSuggest('spell', it.word.toLowerCase());
     ul.appendChild(li);
   });
   const n = spItems.filter(x => x.fix).length;
@@ -253,6 +285,22 @@ Office.onReady(async info => {
     say(r.status === 200 ? 'Энэ төхөөрөмжөөс хаслаа.' : r.error, r.status === 200 ? 'ok' : 'bad');
   };
   $('email').value = localStorage.getItem('mb.email') || '';
+
+  // Үгийн санд санал болгох (лицензийн сервер тохируулсан үед л)
+  if (MBLicense.server()) {
+    $('sugBox').hidden = false;
+    document.body.classList.add('can-sug');
+    document.querySelector('.sug-link').hidden = false;
+    $('sugOpen').onclick = e => { e.preventDefault(); openSuggest('conv', ''); };
+    $('out').onclick = e => {
+      const s = e.target.closest('[data-i]');
+      if (s && /[А-Яа-яЁёӨөҮү]/.test(outSrc[+s.dataset.i] || '')) openSuggest('conv', outSrc[+s.dataset.i].toLowerCase(), s.textContent);
+    };
+    $('sugKind').onchange = () => { $('sugMnL').hidden = $('sugKind').value !== 'conv'; if ($('sugKind').value === 'conv' && !$('sugMn').value && $('sugCyr').value.trim()) $('sugMn').value = convWord($('sugCyr').value.trim().toLowerCase()); sugView(); };
+    $('sugCyr').onchange = () => { if ($('sugKind').value === 'conv') { $('sugMn').value = convWord($('sugCyr').value.trim().toLowerCase()); sugView(); } };
+    $('sugMn').oninput = sugView;
+    $('sugSend').onclick = sendSuggest;
+  }
 
   await refreshLicense();
   // Онлайн лицензийг өдөрт нэг удаа чимээгүй шинэчилнэ (админ сунгасан хугацааг татна)

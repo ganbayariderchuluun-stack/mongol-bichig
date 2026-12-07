@@ -7,6 +7,9 @@ async function load() {
   const get = f => fetch('dict/' + f).then(r => { if (!r.ok) throw new Error(f + ': ' + r.status); return r.text(); });
   const [aff, dic] = await Promise.all([get('mn_MN.aff'), get('mn_MN.dic')]);
   sp = new MBSpeller(aff, dic);
+  // Хэрэглэгчийн саналаар баталсан нэмэлт үгс (spell/extra-mn.txt) — байхгүй бол алгасна
+  const extra = await get('extra-mn.txt').catch(() => '');
+  for (const l of extra.split(/\r?\n/)) { const w = l.trim(); if (w && w[0] !== '#') sp.addWord(w); }
 }
 
 onmessage = async e => {

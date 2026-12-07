@@ -201,6 +201,110 @@ async function apiRelease(req, res, b) {
   send(res, 200, { ok: true });
 }
 
+// ---------------------------------------------------------------- үгийн сангийн санал
+// Хэрэглэгч програмаас үг санал болгоно → админ батлах/засах/татгалзана → «Татах» JSON-ийг
+// `node tools/words-import.js <файл>`-аар repo-ийн толинд нэмээд шинэ хувилбар гаргана.
+//   conv:  кирилл үг → монгол бичиг (dict/script-manual.tsv)
+//   spell: зөв бичгийн толинд байхгүй ч зөв кирилл үг (spell/extra-mn.txt)
+const WORDS_FILE = path.join(DATA_DIR, 'words.json');
+let words = { items: [] };
+try { words = JSON.parse(fs.readFileSync(WORDS_FILE, 'utf8')); } catch { }
+function saveWords() {
+  const tmp = WORDS_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(words, null, 1));
+  fs.renameSync(tmp, WORDS_FILE);
+}
+const MAX_PENDING = 5000;
+const CYR_RE = /^[а-яёөү]+(?:-[а-яёөү]+)*$/;
+const MONG_RE = /^[᠀-᢯ ]+(?: [᠀-᢯ ]+)*$/;   // U+180E (MVS) нь U+1800-18AF дотор
+// Тэмдэглэгээг (dict/script-manual.tsv-тэй ижил) жинхэнэ тэмдэгт болгоно: _ = U+202F, ~ = U+180E
+const normMong = s => String(s || '').trim().replace(/_/g, ' ').replace(/~/g, '᠎').replace(/\s+/g, ' ');
+function cleanWord(b) {
+  const kind = b.kind === 'spell' ? 'spell' : b.kind === 'conv' ? 'conv' : null;
+  const cyr = String(b.cyr || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const mn = normMong(b.mn);
+  if (!kind) return { error: 'Төрөл буруу.' };
+  if (!cyr || cyr.length > 40 || !CYR_RE.test(cyr)) return { error: 'Кирилл үг буруу байна (зөвхөн кирилл үсэг, нэг үг).' };
+  // Хэрэглэгч монгол бичгээр бичиж чадахгүй байж болно — хоосон бол админ бөглөөд батална
+  if (kind === 'conv' && mn && (mn.length > 80 || !MONG_RE.test(mn))) return { error: 'Монгол бичгийн хэлбэр буруу байна.' };
+  if (kind === 'spell' && mn) return { error: 'Зөв бичгийн үгэнд монгол бичиг хэрэггүй.' };
+  return { kind, cyr, mn: kind === 'conv' ? mn : '', note: String(b.note || '').trim().slice(0, 200) };
+}
+const wordKey = w => w.kind + '|' + w.cyr + '|' + w.mn;
+
+async function apiSuggest(req, res, b) {
+  const w = cleanWord(b);
+  if (w.error) return fail(res, 400, w.error);
+  if (limited('sug-ip:' + ip(req), 60, 36e5)) return fail(res, 429, 'Хэт олон санал. Түр хүлээгээд дахин оролдоно уу.');
+  const t = b.token ? verifyToken(b.token) : null;
+  const from = t ? t.email : 'зочин';
+  const ex = words.items.find(x => wordKey(x) === wordKey(w));
+  if (ex) {
+    if (ex.status === 'approved') return send(res, 200, { ok: true, state: 'approved' });
+    ex.count = (ex.count || 1) + 1; ex.last = today();
+    if (w.note && !ex.note) ex.note = w.note;
+    if (!ex.from.includes(from) && ex.from.length < 10) ex.from.push(from);
+  } else {
+    if (words.items.filter(x => x.status === 'pending').length >= MAX_PENDING) return fail(res, 503, 'Санал хүлээн авах түр боломжгүй байна.');
+    words.items.push({ id: crypto.randomBytes(6).toString('hex'), ...w, count: 1, from: [from], first: today(), last: today(), status: 'pending' });
+  }
+  saveWords();
+  audit({ ev: 'suggest', kind: w.kind, cyr: w.cyr, from });
+  send(res, 200, { ok: true, state: 'pending' });   // «status» биш: клиент HTTP төлөвийг status-д хадгалдаг
+}
+
+async function wordsApi(req, res, parts) {
+  const b = req.method === 'POST' ? await readJson(req) : {};
+  if (req.method === 'GET' && parts.length === 1) return send(res, 200, { ok: true, items: words.items });
+  if (req.method === 'GET' && parts[1] === 'export') {              // батлагдсан бүх үг — tools/words-import.js
+    const ok = words.items.filter(x => x.status === 'approved');
+    return send(res, 200, {
+      format: 'mongol-bichig-words/1', exported: new Date().toISOString(),
+      conv: ok.filter(x => x.kind === 'conv' && x.mn).map(x => [x.cyr, x.mn]),
+      spell: ok.filter(x => x.kind === 'spell').map(x => x.cyr),
+    }, { 'Content-Disposition': 'attachment; filename="mongol-bichig-words-' + today() + '.json"' });
+  }
+  if (req.method === 'POST' && parts.length === 1) {                // админ өөрөө шууд нэмнэ (батлагдсан)
+    const w = cleanWord(b);
+    if (w.error) return fail(res, 400, w.error);
+    if (w.kind === 'conv' && !w.mn) return fail(res, 400, 'Монгол бичгийг нь бичнэ үү.');
+    let ex = words.items.find(x => wordKey(x) === wordKey(w));
+    if (!ex) words.items.push(ex = { id: crypto.randomBytes(6).toString('hex'), ...w, count: 0, from: ['админ'], first: today(), last: today() });
+    ex.status = 'approved'; ex.decided = today();
+    // Нэг кирилл үгэнд нэг л батлагдсан монгол бичиг байна
+    if (w.kind === 'conv') words.items.forEach(x => { if (x !== ex && x.kind === 'conv' && x.cyr === w.cyr && x.status === 'approved') x.status = 'rejected'; });
+    saveWords();
+    audit({ ev: 'admin-word-add', kind: w.kind, cyr: w.cyr });
+    return send(res, 200, { ok: true, item: ex });
+  }
+  const it = words.items.find(x => x.id === parts[1]);
+  if (!it) return fail(res, 404, 'Үг олдсонгүй.');
+  if (req.method === 'DELETE' && parts.length === 2) {
+    words.items = words.items.filter(x => x !== it); saveWords();
+    audit({ ev: 'admin-word-delete', kind: it.kind, cyr: it.cyr });
+    return send(res, 200, { ok: true });
+  }
+  if (req.method === 'POST' && parts.length === 2) {                // засах + шийдвэр
+    if (b.cyr !== undefined || b.mn !== undefined) {
+      const w = cleanWord({ kind: it.kind, cyr: b.cyr ?? it.cyr, mn: b.mn ?? it.mn, note: it.note });
+      if (w.error) return fail(res, 400, w.error);
+      const dup = words.items.find(x => x !== it && wordKey(x) === wordKey(w));
+      if (dup) return fail(res, 409, 'Ийм үг жагсаалтад аль хэдийн байна.');
+      it.cyr = w.cyr; it.mn = w.mn;
+    }
+    if (['approved', 'rejected', 'pending'].includes(b.status)) {
+      if (b.status === 'approved' && it.kind === 'conv' && !it.mn) return fail(res, 400, 'Эхлээд «Засах»-аар монгол бичгийг нь бөглөнө үү.');
+      it.status = b.status; it.decided = today();
+      if (b.status === 'approved' && it.kind === 'conv')
+        words.items.forEach(x => { if (x !== it && x.kind === 'conv' && x.cyr === it.cyr && x.status === 'approved') x.status = 'rejected'; });
+    }
+    saveWords();
+    audit({ ev: 'admin-word', kind: it.kind, cyr: it.cyr, status: it.status });
+    return send(res, 200, { ok: true, item: it });
+  }
+  return fail(res, 404, 'Олдсонгүй.');
+}
+
 // ---------------------------------------------------------------- админ
 const sessions = new Map();   // token -> exp
 function isAdmin(req) {
@@ -221,7 +325,8 @@ async function adminApi(req, res, url) {
   }
   if (!isAdmin(req)) return fail(res, 401, 'Нэвтэрнэ үү.');
   if (req.method === 'POST' && !/^application\/json/.test(req.headers['content-type'] || '')) return fail(res, 415, 'JSON хүлээж байна.');
-  const parts = url.pathname.split('/').slice(3);   // ['licenses', email?, action?, id?]
+  const parts = url.pathname.split('/').slice(3);   // ['licenses', email?, action?, id?] | ['words', id?]
+  if (parts[0] === 'words') return await wordsApi(req, res, parts);
   if (parts[0] !== 'licenses') return fail(res, 404, 'Олдсонгүй.');
   if (req.method === 'GET' && parts.length === 1) {
     const list = Object.values(db.licenses).sort((a, b) => a.expires.localeCompare(b.expires));
@@ -279,6 +384,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/api/activate') return await apiActivate(req, res, b);
       if (url.pathname === '/api/refresh') return await apiRefresh(req, res, b);
       if (url.pathname === '/api/release') return await apiRelease(req, res, b);
+      if (url.pathname === '/api/suggest') return await apiSuggest(req, res, b);
       return fail(res, 404, 'Олдсонгүй.');
     }
     if (url.pathname === '/admin' || url.pathname === '/admin/') return send(res, 200, ADMIN_HTML, { 'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'", 'X-Frame-Options': 'DENY' });

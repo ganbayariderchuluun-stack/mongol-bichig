@@ -486,6 +486,15 @@ static class Program
         var sp = new Speller(File.ReadAllText(Path.Combine(d, "mn_MN.aff"), Encoding.UTF8), File.ReadAllText(Path.Combine(d, "mn_MN.dic"), Encoding.UTF8));
         try
         {
+            // Нэмэлт үгс (хэрэглэгчийн саналаар баталсан): суулгасан бол dict\extra-mn.txt, хөгжүүлэлтэд repo-ийн spell\extra-mn.txt
+            string extra = Path.Combine(d, "extra-mn.txt");
+            if (!File.Exists(extra)) extra = Path.GetFullPath(Path.Combine(d, @"..\..\spell\extra-mn.txt"));
+            if (File.Exists(extra))
+                foreach (var l in File.ReadAllLines(extra, Encoding.UTF8)) { var w = l.Trim(); if (w.Length > 0 && w[0] != '#') sp.AddWord(w); }
+        }
+        catch { }
+        try
+        {
             if (File.Exists(UserDictPath))
                 foreach (var l in File.ReadAllLines(UserDictPath, Encoding.UTF8)) { var w = l.Trim(); if (w.Length > 0) sp.AddWord(w); }
         }

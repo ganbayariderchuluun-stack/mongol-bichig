@@ -32,6 +32,11 @@
   #login { max-width: 360px; margin: 80px auto; }
   .hidden { display: none; }
   input[type=search] { width: 260px; }
+  .mong { font: 22px/1.3 "Mongolian Baiti", "Noto Sans Mongolian", sans-serif; writing-mode: vertical-lr; max-height: 140px; display: inline-block; }
+  .tabs2 { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tabs2 button[aria-pressed=true] { background: var(--navy); color: #fff; }
+  .tabs2 button[aria-pressed=false] { background: #fff; color: var(--navy); }
+  .kind { font-size: 12px; color: #6a7286; }
 </style>
 </head>
 <body>
@@ -66,6 +71,30 @@
     <table>
       <thead><tr><th>Имэйл / нэр</th><th>Дуусах</th><th>Компьютер</th><th>Үйлдэл</th></tr></thead>
       <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div class="card" id="words">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap">
+      <h2 style="margin:0;flex:1">Үгийн сан — хэрэглэгчийн санал</h2>
+      <div class="tabs2" id="wf">
+        <button class="small" data-f="pending" aria-pressed="true">Хүлээгдэж буй <span></span></button>
+        <button class="small" data-f="approved" aria-pressed="false">Батлагдсан <span></span></button>
+        <button class="small" data-f="rejected" aria-pressed="false">Татгалзсан <span></span></button>
+      </div>
+      <button class="small ghost" type="button" onclick="location.href='/admin/api/words/export'">Батлагдсаныг татах (JSON)</button>
+    </div>
+    <form id="wadd">
+      <label>Төрөл<select name="kind"><option value="conv">Хөрвүүлэлт (кирилл → монгол бичиг)</option><option value="spell">Зөв бичиг (зөв кирилл үг)</option></select></label>
+      <label>Кирилл үг<input name="cyr" required placeholder="ээж" style="width:160px"></label>
+      <label id="wmnL">Монгол бичиг<input name="mn" placeholder="ᠡᠵᠢ" style="width:180px;font-family:'Mongolian Baiti','Noto Sans Mongolian',sans-serif"></label>
+      <button>Шууд нэмэх</button>
+    </form>
+    <p class="muted">Хэрэглэгчид Word/Excel-ийн самбараас үг санал болгоно. Батласан үгс «Батлагдсаныг татах»-аар JSON болж, <code>node tools/words-import.js &lt;файл&gt;</code>-аар толинд нэмэгдэн дараагийн хувилбарт бүх хэрэглэгчид хүрнэ. Монгол бичигт <code>_</code> = нарийн зай (U+202F), <code>~</code> = MVS (U+180E) гэж бичиж болно.</p>
+    <p id="wmsg"></p>
+    <table>
+      <thead><tr><th>Кирилл</th><th>Монгол бичиг</th><th>Хэнээс / хэдэн удаа</th><th>Үйлдэл</th></tr></thead>
+      <tbody id="wrows"></tbody>
     </table>
   </div>
 </main>
@@ -108,7 +137,7 @@ async function load() { data = await api('GET', '/admin/api/licenses'); render()
 
 $('#lf').onsubmit = async e => {
   e.preventDefault();
-  try { await api('POST', '/admin/api/login', { password: $('#pw').value }); $('#pw').value = ''; show(true); await load(); }
+  try { await api('POST', '/admin/api/login', { password: $('#pw').value }); $('#pw').value = ''; show(true); await load(); await wload(); }
   catch (err) { $('#lmsg').textContent = err.message; }
 };
 $('#add').onsubmit = async e => {
@@ -132,7 +161,54 @@ $('#rows').onclick = async e => {
     await load();
   } catch (err) { msg(err.message, true); }
 };
-api('GET', '/admin/api/licenses').then(j => { data = j; show(true); render(); }).catch(() => show(false));
+// ---------------------------------------------------------------- үгийн сан
+let wdata = [], wfilter = 'pending';
+function wmsg(t, bad) { const m = $('#wmsg'); m.textContent = t; m.style.color = bad ? 'var(--red)' : 'var(--green)'; }
+function wrender() {
+  for (const b of document.querySelectorAll('#wf button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.f === wfilter));
+    b.querySelector('span').textContent = '(' + wdata.filter(x => x.status === b.dataset.f).length + ')';
+  }
+  const list = wdata.filter(x => x.status === wfilter).sort((a, b) => (b.count - a.count) || b.last.localeCompare(a.last));
+  $('#wrows').innerHTML = list.map(x => {
+    const acts = (x.status !== 'approved' ? '<button class="small" data-w="approved" data-id="' + x.id + '">Батлах</button>' : '')
+      + (x.status !== 'rejected' ? '<button class="small ghost" data-w="rejected" data-id="' + x.id + '">Татгалзах</button>' : '')
+      + '<button class="small ghost" data-w="edit" data-id="' + x.id + '">Засах</button>'
+      + '<button class="small danger" data-w="del" data-id="' + x.id + '">Устгах</button>';
+    return '<tr><td><b>' + esc(x.cyr) + '</b><br><span class="kind">' + (x.kind === 'conv' ? 'хөрвүүлэлт' : 'зөв бичиг') + '</span>'
+      + (x.note ? '<br><span class="muted">' + esc(x.note) + '</span>' : '') + '</td>'
+      + '<td>' + (x.mn ? '<span class="mong" lang="mn-Mong">' + esc(x.mn) + '</span>' : '<span class="muted">—</span>') + '</td>'
+      + '<td><span class="muted">' + esc(x.from.join(', ')) + '<br>' + x.count + ' удаа · ' + esc(x.last) + '</span></td>'
+      + '<td><div class="actions">' + acts + '</div></td></tr>';
+  }).join('') || '<tr><td colspan="4" class="muted">Энд үг алга.</td></tr>';
+}
+async function wload() { wdata = (await api('GET', '/admin/api/words')).items; wrender(); }
+$('#wf').onclick = e => { const b = e.target.closest('button'); if (b) { wfilter = b.dataset.f; wrender(); } };
+$('#wadd').kind.onchange = e => { $('#wmnL').style.display = e.target.value === 'spell' ? 'none' : ''; };
+$('#wadd').onsubmit = async e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  try {
+    const r = await api('POST', '/admin/api/words', { kind: f.kind, cyr: f.cyr, mn: f.kind === 'conv' ? f.mn : '' });
+    wmsg('Нэмлээ: ' + r.item.cyr); e.target.cyr.value = ''; e.target.mn.value = ''; e.target.cyr.focus(); await wload();
+  } catch (err) { wmsg(err.message, true); }
+};
+$('#wrows').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const x = wdata.find(w => w.id === b.dataset.id), u = '/admin/api/words/' + b.dataset.id;
+  try {
+    if (b.dataset.w === 'approved' || b.dataset.w === 'rejected') { await api('POST', u, { status: b.dataset.w }); wmsg((b.dataset.w === 'approved' ? 'Баталлаа: ' : 'Татгалзлаа: ') + x.cyr); }
+    if (b.dataset.w === 'edit') {
+      const cyr = prompt('Кирилл үг:', x.cyr); if (cyr === null) return;
+      const mn = x.kind === 'conv' ? prompt('Монгол бичиг (_ = U+202F, ~ = U+180E):', x.mn) : ''; if (mn === null) return;
+      await api('POST', u, { cyr, mn }); wmsg('Заслаа.');
+    }
+    if (b.dataset.w === 'del') { if (!confirm(x.cyr + ' — жагсаалтаас устгах уу?')) return; await api('DELETE', u); wmsg('Устгалаа.'); }
+    await wload();
+  } catch (err) { wmsg(err.message, true); }
+};
+
+api('GET', '/admin/api/licenses').then(j => { data = j; show(true); render(); wload(); }).catch(() => show(false));
 </script>
 </body>
 </html>

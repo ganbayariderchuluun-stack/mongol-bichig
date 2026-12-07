@@ -31,6 +31,7 @@ fs.copyFileSync(path.join(ROOT, 'spell', 'hunspell.js'), path.join(OUT, 'addin',
 fs.mkdirSync(path.join(OUT, 'addin', 'dict'), { recursive: true });
 for (const f of ['mn_MN.aff', 'mn_MN.dic', 'README_mn_MN.txt', 'lppl.txt'])
   fs.copyFileSync(path.join(ROOT, 'third_party', 'mn_MN', f), path.join(OUT, 'addin', 'dict', f));
+fs.copyFileSync(path.join(ROOT, 'spell', 'extra-mn.txt'), path.join(OUT, 'addin', 'dict', 'extra-mn.txt')); // хэрэглэгчийн саналаар баталсан нэмэлт үгс
 // Монгол бичгийн вэб фонт (Noto Sans Mongolian, SIL OFL 1.1 — лицензийн хамт)
 fs.mkdirSync(path.join(OUT, 'addin', 'fonts'), { recursive: true });
 for (const f of ['NotoSansMongolian-Regular.ttf', 'OFL.txt'])
