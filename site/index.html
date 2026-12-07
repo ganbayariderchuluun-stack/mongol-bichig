@@ -15,7 +15,8 @@ header{background:var(--band);color:#fff;padding:clamp(28px,5vw,64px) max(5vw,16
 .hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center}
 h1{font:700 clamp(30px,4.6vw,48px)/1.08 Georgia,"Noto Serif",serif;margin:0 0 12px;text-wrap:balance}
 header p{color:#cfd4ee;max-width:56ch;margin:0 0 22px}
-.mn{font:clamp(40px,6vw,64px)/1.3 "Mongolian Baiti","Noto Sans Mongolian",sans-serif;writing-mode:vertical-lr;color:#e2b553;height:220px}
+@font-face{font-family:"MB Noto Mongolian";src:local("Noto Sans Mongolian"),local("NotoSansMongolian-Regular"),url(addin/fonts/NotoSansMongolian-Regular.ttf) format("truetype");unicode-range:U+1800-18AF,U+202F;font-display:swap}
+.mn{font:clamp(40px,6vw,64px)/1.3 "Mongolian Baiti","MB Noto Mongolian",sans-serif;writing-mode:vertical-lr;color:#e2b553;height:220px}
 .btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border-radius:12px;background:#e2b553;color:#1b1f33;font-weight:700;text-decoration:none}
 .btn.alt{background:transparent;color:#fff;border:1px solid rgb(255 255 255/.4);font-weight:600}
 .btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
@@ -69,7 +70,7 @@ footer{text-align:center;color:var(--mute);font-size:13.5px;padding:24px}
 
   <section class="sec card" id="addin">
     <h2>Mac, вэб Office (Add-in)</h2>
-    <p class="muted">Windows бус Office-д нэмэлт (Add-in) хэлбэрээр ажиллана. <a href="download/MongolBichig-manifest.xml" download>manifest.xml татаж</a> аваад Office → «Нэмэлтүүд» → «Миний нэмэлтүүд» → «Өөрийн нэмэлтийг байршуулах»-аар нэмнэ. Монгол бичгийн фонт (Mongolian Baiti эсвэл Noto Sans Mongolian) суусан байх хэрэгтэй.</p>
+    <p class="muted">Windows бус Office-д нэмэлт (Add-in) хэлбэрээр ажиллана. <a href="download/MongolBichig-manifest.xml" download>manifest.xml татаж</a> аваад Office → «Нэмэлтүүд» → «Миний нэмэлтүүд» → «Өөрийн нэмэлтийг байршуулах»-аар нэмнэ. Самбар монгол бичгийн фонтоо өөрөө ачаална; баримт доторх монгол бичиг зөв харагдахын тулд Mongolian Baiti эсвэл Noto Sans Mongolian фонт хэрэгтэй.</p>
   </section>
 </div></main>
 <footer>© {{publisher}} · {{name}} v{{version}}</footer>

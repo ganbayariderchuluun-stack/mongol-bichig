@@ -29,6 +29,10 @@ Mac / вэб Office: `manifest.xml`-ээр Office Add-in болгон нэмнэ
 
 Хөрвүүлэлтийн үгийн сангийн ихэнх хэсгийг [Викитоль (Wiktionary)](https://en.wiktionary.org/)-ийн монгол үгсээс [kaikki.org](https://kaikki.org/dictionary/Mongolian/)-ийн задалсан өгөгдлөөр авсан ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)): `dict/script-wiktionary.tsv`. Энэ хүснэгт (болон түүнээс үүсгэсэн `conv-dict.js`, `mongol-script.txt`) мөн CC BY-SA 4.0 лицензтэй. Гараар нэмсэн засвар `dict/script-manual.tsv`.
 
+### Фонт
+
+Add-in-ийн самбар ба сайт монгол бичгийн фонт суугаагүй төхөөрөмжид (Chromebook, Mac) [Noto Sans Mongolian](https://github.com/notofonts/mongolian)-ийг ачаална (© 2022 The Noto Project Authors, [SIL OFL 1.1](third_party/noto-mongolian/OFL.txt)): `third_party/noto-mongolian/` → `addin/fonts/`. «Mongolian Baiti» суусан бол түүнийг хэрэглэж, вэб фонт татагдахгүй.
+
 ## Борлуулагчид — лиценз олгох
 
 ```powershell
@@ -105,6 +109,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `tools/keygen.js` | Лицензийн түлхүүр үүсгэгч |
 | `spell/` | Зөв бичгийн хөдөлгүүр: `hunspell.js` (JS), `MongolSpell.cs` (C# туслах цонх) |
 | `third_party/mn_MN/` | mn_MN Hunspell толь (LPPL 1.3, өөрчлөхгүй) |
+| `third_party/noto-mongolian/` | Noto Sans Mongolian вэб фонт (SIL OFL 1.1) |
 | `tools/spelltest.js` | Толины ~7.9 сая үүсгэсэн хэлбэрийг таних, санал болгох тест |
 | `tools/autocorrect-gen.js` | Түгээмэл алдааны жагсаалт `autocorrect/mn-autocorrect.txt` үүсгэнэ (толинд буруу, эхний санал нь яг тэр үг, давхцалгүй) |
 | `tools/spellparity.js` | C# ба JS хөдөлгүүр ижил үр дүн өгөх эсэх (build.ps1 ажиллуулна) |

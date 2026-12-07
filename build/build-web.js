@@ -31,7 +31,11 @@ fs.copyFileSync(path.join(ROOT, 'spell', 'hunspell.js'), path.join(OUT, 'addin',
 fs.mkdirSync(path.join(OUT, 'addin', 'dict'), { recursive: true });
 for (const f of ['mn_MN.aff', 'mn_MN.dic', 'README_mn_MN.txt', 'lppl.txt'])
   fs.copyFileSync(path.join(ROOT, 'third_party', 'mn_MN', f), path.join(OUT, 'addin', 'dict', f));
-const pubKey = JSON.parse(fs.readFileSync(path.join(ROOT, 'license', 'license-pub.json'), 'utf8'));
+// Монгол бичгийн вэб фонт (Noto Sans Mongolian, SIL OFL 1.1 — лицензийн хамт)
+fs.mkdirSync(path.join(OUT, 'addin', 'fonts'), { recursive: true });
+for (const f of ['NotoSansMongolian-Regular.ttf', 'OFL.txt'])
+  fs.copyFileSync(path.join(ROOT, 'third_party', 'noto-mongolian', f), path.join(OUT, 'addin', 'fonts', f));
+const pubKey =JSON.parse(fs.readFileSync(path.join(ROOT, 'license', 'license-pub.json'), 'utf8'));
 // MB_PUB = үндсэн (офлайн MB1) түлхүүр, MB_SERVER_PUB = онлайн лицензийн сервер (MB2)
 const serverPub = JSON.parse(fs.readFileSync(path.join(ROOT, 'license', 'server-pub.json'), 'utf8'));
 fs.writeFileSync(path.join(OUT, 'addin', 'license-pub.js'), 'window.MB_PUB=' + JSON.stringify(pubKey) + ';\nwindow.MB_SERVER_PUB=' + JSON.stringify(serverPub) + ';\n');
@@ -79,7 +83,7 @@ fs.copyFileSync(path.join(OUT, 'manifest.xml'), path.join(OUT, 'download', 'Mong
 const page = fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8')
   .replace(/{{(\w+)}}/g, (m, k) => html(k in productPublic ? productPublic[k] : (P[k] ?? '')));
 fs.writeFileSync(path.join(OUT, 'index.html'), page);
-fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n/addin/*\n  Cache-Control: no-cache\n/addin/dict/*\n  ! Cache-Control\n  Cache-Control: public, max-age=604800\n/manifest.xml\n  Cache-Control: no-cache\n');
+fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n/addin/*\n  Cache-Control: no-cache\n/addin/dict/*\n  ! Cache-Control\n  Cache-Control: public, max-age=604800\n/addin/fonts/*\n  ! Cache-Control\n  Cache-Control: public, max-age=2592000\n/manifest.xml\n  Cache-Control: no-cache\n');
 
 // Суулгагч бэлэн бол татах хавтсанд хуулна
 const setup = path.join(ROOT, 'dist', 'MongolBichig-Setup.exe');

@@ -1,3 +1,5 @@
+/* Монгол бичгийн фонт суугаагүй төхөөрөмжид (Chromebook, Mac) — Noto Sans Mongolian, SIL OFL 1.1. Mongolian Baiti байвал татагдахгүй. */
+@font-face{font-family:"MB Noto Mongolian";src:local("Noto Sans Mongolian"),local("NotoSansMongolian-Regular"),url(fonts/NotoSansMongolian-Regular.ttf) format("truetype");unicode-range:U+1800-18AF,U+202F;font-display:swap}
 :root{--bg:#eef0f6;--paper:#fff;--ink:#151826;--mute:#5b6178;--band:#1f2a5c;--gold:#b5821b;--line:#d7dae6;--ok:#1d7a46;--bad:#b3261e}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -20,13 +22,13 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px soli
 #licBox details{margin-top:10px}
 textarea,input[type=text],input[type=email]{width:100%;font:14px/1.45 "Segoe UI",sans-serif;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);resize:vertical}
 #src{min-height:90px}
-#out{writing-mode:vertical-lr;font:24px/1.6 "Mongolian Baiti","Noto Sans Mongolian",sans-serif;height:200px;overflow-x:auto;overflow-y:hidden;padding:8px;margin:8px 0;border-radius:8px;background:#fbf8f1;border:1px solid var(--line);white-space:pre-wrap}
+#out{writing-mode:vertical-lr;font:24px/1.6 "Mongolian Baiti","MB Noto Mongolian",sans-serif;height:200px;overflow-x:auto;overflow-y:hidden;padding:8px;margin:8px 0;border-radius:8px;background:#fbf8f1;border:1px solid var(--line);white-space:pre-wrap}
 #out .guess{color:var(--gold)}
 #out:empty::before{content:"Энд монгол бичиг гарна";font:13px "Segoe UI",sans-serif;color:var(--mute);writing-mode:horizontal-tb}
 #msg{min-height:20px;font-size:13px}
 #msg.ok{color:var(--ok)}#msg.bad{color:var(--bad)}
 details summary{cursor:pointer;font-weight:600;min-height:28px}
-#dict{min-height:80px;font-family:"Segoe UI","Mongolian Baiti",sans-serif}
+#dict{min-height:80px;font-family:"Segoe UI","Mongolian Baiti","MB Noto Mongolian",sans-serif}
 #key{font-family:Consolas,monospace;font-size:12px;min-height:64px}
 .buy{background:#fff7e6;border:1px solid #f0d9a8;border-radius:8px;padding:8px;font-size:13px}
 .locked .needs-lic{opacity:.45;pointer-events:none}
