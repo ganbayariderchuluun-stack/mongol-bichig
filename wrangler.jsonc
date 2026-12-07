@@ -1,11 +1,8 @@
 // Cloudflare Workers (static assets) — dist/web-ийг сайт болгон тавина.
-// `npx wrangler deploy` эхлээд build.command-ийг ажиллуулж dist/web-ийг үүсгэнэ (Cloudflare-ийн Build command хоосон байж болно).
+// Cloudflare-ийн Build тохиргоо: Build command = node build/build-web.js, Deploy command = npx wrangler deploy
 {
   "name": "mongol-bichig",
   "compatibility_date": "2026-12-01",
-  "build": {
-    "command": "node build/build-web.js"
-  },
   "assets": {
     "directory": "./dist/web"
   }
