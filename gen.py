@@ -173,6 +173,12 @@ Public Function MB_HasCyr(ByVal t As String) As Boolean
     Next i
 End Function
 
+' Khorvuulekh yum baigaa esekh: kirill, esvel khuulj irsen mongol bichig dekh buruu (Ali Gali) useg - Punc zasna
+Public Function MB_NeedConv(ByVal t As String) As Boolean
+    MB_NeedConv = InStr(1, t, ChrW(&H1889), vbBinaryCompare) > 0 Or InStr(1, t, ChrW(&H1888), vbBinaryCompare) > 0
+    If Not MB_NeedConv Then MB_NeedConv = MB_HasCyr(t)
+End Function
+
 Private Function LowerC(ByVal s As String) As String
     Dim i As Long, c As Long, o As String
     For i = 1 To Len(s)
@@ -596,6 +602,8 @@ Private Function Punc(ByVal c As Long) As String
     Case 171: Punc = ChrW(&H300A)
     Case 187: Punc = ChrW(&H300B)
     Case 34: Punc = ChrW(&H1800)
+    Case &H1889: Punc = ChrW(&H182D)
+    Case &H1888: Punc = ChrW(&H182C)
     Case Else: Punc = ChrW(c)
     End Select
 End Function
@@ -1456,7 +1464,7 @@ Public Sub MB_RibbonVertical(control As IRibbonControl)
     End If
     ' Bosoo bolgokhod kirill tekst baival ekhleed khorvuulne (neg tovch: songokh -> Bosoo)
     cyr = False
-    If box Or v = 5 Then cyr = MB_HasCyr(r.Text)
+    If box Or v = 5 Then cyr = MB_NeedConv(r.Text)
     If cyr Then
         If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
     End If
@@ -1698,7 +1706,7 @@ Private Sub ConvertRange(ByVal r As Range)
             If last = vbCr Or last = Chr(7) Then pr.MoveEnd wdCharacter, -1 Else Exit Do
         Loop
         If pr.End > pr.Start Then
-            If MB_HasCyr(pr.Text) Then
+            If MB_NeedConv(pr.Text) Then
                 src = pr.Text: g = MB_GuessTotal()
                 nt = MongolConvert(src)
                 pr.Text = nt
@@ -1969,7 +1977,7 @@ Public Sub MongolConvertCells()
     For Each c In rng.Cells
         If Not c.HasFormula And VarType(c.Value) = vbString Then
             v = c.Value
-            If MB_HasCyr(v) Then
+            If MB_NeedConv(v) Then
                 g = MB_GuessTotal()
                 nt = MongolConvert(v)
                 If MB_GuessTotal() > g Then

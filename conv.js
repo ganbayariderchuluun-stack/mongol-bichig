@@ -153,7 +153,9 @@ function lookup(lw,D){
   }
   return null;
 }
-const PUNC={',':'᠂','.':'᠃','!':'︕','?':'︖',':':'᠄',';':'︔','«':'《','»':'》','"':'᠀'};
+const PUNC={',':'᠂','.':'᠃','!':'︕','?':'︖',':':'᠄',';':'︔','«':'《','»':'》','"':'᠀',
+// Хуулж ирсэн монгол бичигт (AI, зарим сайт) г, х-ийн оронд Ali Gali үсэг U+1889, U+1888 орсон байдаг — буруу дүрслэгдэнэ
+'\u1889':'\u182D','\u1888':'\u182C'};
 function convert(text,user){
   const D=user&&Object.keys(user).length?Object.assign({},BASE,user):BASE;
   const parts=[];let re=/[А-Яа-яЁёӨөҮү]+|[0-9]|[\s\S]/g,m;

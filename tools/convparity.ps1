@@ -17,6 +17,7 @@ const c=require(process.argv[2]+'/conv.js'),fs=require('fs');
 const ws=new Set(fs.readFileSync(process.argv[2]+'/spell/common-mn.txt','utf8').split('\n').filter(l=>!l.startsWith('#')).join(' ').split(/\s+/).filter(Boolean).map(w=>w.toLowerCase()));
 for(const w of 'гээд байсан санасан мэдэхгүй хэргийн хүүхдийн мөнгөө номоо ярьсан ажилласан сураад явна улсын хотын баатар хээр Монгол Улаанбаатар зыхтест сургуулийн ирээрэй байхаар гэрээ гэрээний гэрээнд гэрээнээс түрээсийн байранд хугацаанд захиалгыг хариуцлагын мөнгийг мөрөнд нэгэнд дэлхийний таныг үнийн'.split(' '))ws.add(w);
 for(const w of Object.keys(c.toli).filter((_,i)=>i%9===0)){ws.add(w);if(w.endsWith('х'))ws.add(w.slice(0,-1)+'сан');else ws.add(w+'ын')}
+ws.add('\u182e\u1821\u1833\u1821\u1889\u1821 \u1821\u1888\u1821');ws.add('хаанаас вэ');
 const out=[...ws].map(w=>w+'\t'+c.convert(w).map(p=>p.t).join(''));
 fs.writeFileSync(process.argv[3],out.join('\n'),'utf8');
 '@

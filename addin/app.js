@@ -1,7 +1,7 @@
 // Word / Excel дээр хөрвүүлэх логик (taskpane.js, commands.js хоёулаа ашиглана).
 // conv.js (convert) болон license.js (MBLicense) өмнө нь ачаалагдсан байх ёстой.
 (function (root) {
-  const CYR = /[А-Яа-яЁёӨөҮү]/;
+  const CYR = /[А-Яа-яЁёӨөҮү\u1888\u1889]/; // кирилл, эсвэл засах Ali Gali үсэг (conv.js PUNC)
   const FONT = 'Mongolian Baiti';
   const K_DICT = 'mb.userDict';
 
