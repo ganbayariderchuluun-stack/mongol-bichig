@@ -177,6 +177,22 @@ End Function
 Public Function MB_NeedConv(ByVal t As String) As Boolean
     MB_NeedConv = InStr(1, t, ChrW(&H1889), vbBinaryCompare) > 0 Or InStr(1, t, ChrW(&H1888), vbBinaryCompare) > 0
     If Not MB_NeedConv Then MB_NeedConv = MB_HasCyr(t)
+    If Not MB_NeedConv Then MB_NeedConv = (FixYi(t) <> t)
+End Function
+
+' conv.js fixYi: egshig + U+1836 + U+1822 + giiguulegch -> U+1836-giin ard FVS1 (degeegui "i": baina, sain, aimag)
+Private Function FixYi(ByVal s As String) As String
+    Dim p As Long, a As Long, z As Long, yi As String
+    yi = ChrW(&H1836) & ChrW(&H1822)
+    p = InStr(1, s, yi, vbBinaryCompare)
+    Do While p > 0
+        If p > 1 And p + 2 <= Len(s) Then
+            a = CC(s, p - 1): z = CC(s, p + 2)
+            If a >= &H1820 And a <= &H1827 And z >= &H1828 And z <= &H1842 Then s = Left$(s, p) & ChrW(&H180B) & Mid$(s, p + 1)
+        End If
+        p = InStr(p + 1, s, yi, vbBinaryCompare)
+    Loop
+    FixYi = s
 End Function
 
 Private Function LowerC(ByVal s As String) As String
@@ -478,6 +494,7 @@ Private Function ConvWord(ByVal w As String) As String
         ConvWord = Phon(lw)
         If Not Gs Is Nothing Then Gs(lw) = Gs(lw) + 1: GCnt = GCnt + 1
     End If
+    ConvWord = FixYi(ConvWord)
 End Function
 
 ' ---------------------------------------------------------------- "Shalgakh ugs": durmeer taamaglasan ugs
@@ -622,7 +639,7 @@ Public Function MongolConvert(ByVal t As String) As String
         End If
     Next i
     If Len(wd) > 0 Then o = o & ConvWord(wd)
-    MongolConvert = o
+    MongolConvert = FixYi(o)
 End Function
 
 ' ---------------------------------------------------------------- Litsenz

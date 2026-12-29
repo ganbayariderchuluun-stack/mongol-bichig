@@ -44,6 +44,14 @@ function doubt(k, s) {
   }
   return '';
 }
+// Викитоль ба toli.query.mn-ий бичлэг өөр (дүрс нь ялгаатай) үгс. о/у, ө/ү-ийн код, FVS-ийг тооцохгүй.
+const tsv = f => new Map(lines(read(path.join(DICT, f))).map(l => l.split('\t')).filter(a => a[1]));
+const look = s => s.replace(/[\u180B-\u180D]/g, '').replace(/([\u1820-\u1827])\u1836\u1822/g, '$1\u1822').replace(/\u1823/g, '\u1824').replace(/\u1825/g, '\u1826');
+function conflicts() {
+  const t = tsv('script-toli.tsv'), out = [];
+  for (const [k, v] of tsv('script-wiktionary.tsv')) if (t.has(k) && C.base[k] === v && look(t.get(k)) !== look(v)) out.push({ cyr: k, mn: v, note: 'тайлбар тольд ' + t.get(k) });
+  return out;
+}
 function state() {
   const ok = new Map(lines(read(F.ok)).map(l => l.split('\t'))), skip = new Set(lines(read(F.skip)).map(l => l.trim()));
   const manual = new Map(lines(read(F.manual)).map(l => l.split('\t')).filter(a => a[1]).map(([k, v]) => [k.trim().toLowerCase(), dec(v.trim())]));
@@ -62,7 +70,7 @@ function list(tab, q) {
     if (CYR.test(q) && !keys.includes(q)) out.unshift({ cyr: q, mn: conv1(q).mn, note: conv1(q).guess ? 'санд алга — дүрмээр таамагласан' : 'нөхцлийн дүрмээр' });
     return out;
   }
-  return Object.entries(C.toli).filter(([k, s]) => !done(k, s)).map(([k, s]) => ({ cyr: k, mn: s, note: doubt(k, s), toli: true })).filter(x => x.note)
+  return conflicts().filter(x => !done(x.cyr, x.mn)).concat(Object.entries(C.toli).filter(([k, s]) => !done(k, s)).map(([k, s]) => ({ cyr: k, mn: s, note: doubt(k, s), toli: true })).filter(x => x.note))
     .sort((a, b) => commonSet.has(b.cyr) - commonSet.has(a.cyr) || a.cyr.length - b.cyr.length || (a.cyr < b.cyr ? -1 : 1));
 }
 

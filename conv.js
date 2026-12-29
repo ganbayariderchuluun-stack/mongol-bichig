@@ -126,9 +126,12 @@ function nounStems(st,s){
   return c;
 }
 function word(w,D){
-  const lw=w.toLowerCase();
-  return lookup(lw,D)||lookup(lw,TOLI)||{t:phonetic(lw),k:'guess'};
+  const lw=w.toLowerCase(),r=lookup(lw,D)||lookup(lw,TOLI)||{t:phonetic(lw),k:'guess'};
+  return{t:fixYi(r.t),k:r.k};
 }
+// «й» хос эгшиг (байна, сайн, аймаг): эгшиг + ᠶᠢ + гийгүүлэгч үед ᠶ дэгээгүй (хоёр шилбэ) бичигдэнэ → U+1836 + FVS1.
+// FVS1-гүй бол Mongolian Baiti, CMs, Noto бүгд дэгээтэй ᠶ зурна.
+function fixYi(s){return s.replace(/([\u1820-\u1827])\u1836(?=\u1822[\u1828-\u1842])/g,'$1\u1836\u180B')}
 function lookup(lw,D){
   if(D[lw])return{t:D[lw],k:'dict'};
   for(const r of RULES){
@@ -165,6 +168,9 @@ function convert(text,user){
     else if(/[0-9]/.test(s))parts.push({t:String.fromCharCode(0x1810+ +s),k:'p'});
     else parts.push({t:PUNC[s]||s,k:'p'});
   }
+  // хуулж ирсэн монгол бичигт ч мөн адил
+  for(let i=1;i<parts.length-2;i++)
+    if(parts[i].t==='\u1836'&&/[\u1820-\u1827]$/.test(parts[i-1].t)&&parts[i+1].t==='\u1822'&&/^[\u1828-\u1842]/.test(parts[i+2].t))parts[i].t+='\u180B';
   return parts;
 }
 if(typeof module!=='undefined')module.exports={convert};
