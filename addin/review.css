@@ -1,0 +1,19 @@
+/* «Шалгах үгс» (review.js). Өнгийг хуудасны хувьсагчаас авна: --line --mute --gold --paper --ink --band */
+.rv-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.rv{display:flex;gap:12px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--paper)}
+.rv-mn{writing-mode:vertical-lr;font:26px/1.35 "Mongolian Baiti","MB Noto Mongolian","Noto Sans Mongolian",sans-serif;color:var(--ink);min-width:38px;min-height:60px;max-height:260px;flex:none}
+.rv-body{flex:1;min-width:0}
+.rv-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px;overflow-wrap:anywhere}
+.rv-cyr{font-size:15px}
+.rv-note{font-size:12.5px;color:var(--mute)}
+.rv-act,.rv-row{display:flex;flex-wrap:wrap;gap:6px}
+.rv-act button,.rv-row button{min-height:34px;padding:0 12px;font-size:13px}
+.rv-form{margin-top:8px}
+.rv-row{flex-wrap:nowrap}
+.rv-in{flex:1;min-width:0;width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:20px/1.4 "Mongolian Baiti","MB Noto Mongolian","Noto Sans Mongolian",sans-serif}
+.rv-err{margin:4px 0;font-size:12.5px;color:#c0392b;min-height:0}.rv-err:empty{display:none}
+.rv-keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px;margin-top:8px}
+.rv-keys button{min-height:44px;padding:2px;display:grid;justify-items:center;align-content:center;line-height:1;font-weight:400;border-radius:6px}
+.rv-keys i,.rv-keys b{font:normal 18px/1.2 "Mongolian Baiti","MB Noto Mongolian","Noto Sans Mongolian",sans-serif}
+.rv-keys small{font-size:10.5px;color:var(--mute);white-space:nowrap}
+.rv-more{font-size:13px;color:var(--mute)}

@@ -80,6 +80,10 @@ node tools/keygen.js check <түлхүүр>
 
 `MongolBichig-Setup.exe`, VBA нэмэлт, MongolSpell.exe нь зөвхөн Windows-д ажиллана. Chromebook (ChromeOS)-д Office-ийн вэб хувилбар (Word/Excel for the web) л байдаг тул тэнд **Office Add-in** ашиглана: самбар (Хөрвүүлэх, Зөв бичиг, Лиценз — Gmail эсвэл офлайн түлхүүр, өдөрт нэг удаа автомат шинэчлэл). Нөхцөл: `dist/web`-ийг `baseUrl`-д байршуулах, `product.json` `licenseServer` бөглөх; хэрэглэгч Word for the web → Insert → Add-ins → Upload My Add-in → `manifest.xml`. Баримтын фонт `Mongolian Baiti` хэвээр (Windows-д нээхэд зөв харагдана); Chromebook-д энэ фонт байхгүй тул хөтөч өөр монгол фонтоор (Noto Sans Mongolian гэх мэт) орлуулна — жинхэнэ Chromebook дээр шалгаагүй.
 
+### Үгийн санг хянах (зөвхөн хөгжүүлэгч)
+
+`node tools/review.js` → http://localhost:3720. Гурван таб: **Эргэлзээтэй үгс** (toli.query.mn-ээс орсон, бичлэг нь сэжигтэй), **Дутуу түгээмэл үгс** (санд алга, дүрмээр таамагласан), **Хайх, нэмэх**. «Засах» → `dict/script-manual.tsv`, «Хасах» → `dict/script-toli-skip.txt`, «Зөв» → `dict/review-ok.txt`. «Санг шинэчлэх» нь `tools/dict-build.js`-ийг ажиллуулна; дараа нь `build.ps1` → commit → push.
+
 ## Шинэ хувилбар гаргах (автомат шинэчлэл)
 
 Суусан програм Word/Excel эхлэхэд өдөрт нэг удаа (`MongolSpell.exe /daily`, далд) `product.json` → `updateManifest` (GitHub Releases-ийн `latest/download/update.json`)-ийг шалгана. Шинэ хувилбар байвал `%LOCALAPPDATA%\MongolBichig\update\`-д татаж, хэмжээ ба SHA256-ийг шалгаад Word, Excel хоёулаа хаагдахыг хүлээж, суулгагчийг `/update` горимоор (асуултгүй, өмнө суулгасан бүрэлдэхүүнээр) ажиллуулна. Хэрэглэгч юу ч хийх шаардлагагүй; «Лиценз» цонхонд «Шинэ хувилбар … бэлэн» гэж харагдана. Лог: `%LOCALAPPDATA%\MongolBichig\update\update.log`.

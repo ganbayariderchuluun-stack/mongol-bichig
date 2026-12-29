@@ -20,6 +20,8 @@ function readTsv(f, manual) {
 const has = f => fs.existsSync(path.join(ROOT, 'dict', f));
 const t = has('script-toli.tsv') ? readTsv('script-toli.tsv', false) : {}, first = {};
 if (has('script-toli-first.txt')) for (const k of fs.readFileSync(path.join(ROOT, 'dict', 'script-toli-first.txt'), 'utf8').split(/\r?\n/).filter(l => l && l[0] !== '#').join(' ').split(/\s+/)) if (t[k]) first[k] = t[k];
+// Хянаж хассан үгс (tools/review.js)
+if (has('script-toli-skip.txt')) for (const k of fs.readFileSync(path.join(ROOT, 'dict', 'script-toli-skip.txt'), 'utf8').split(/\r?\n/)) if (k && k[0] !== '#') { delete t[k.trim()]; delete first[k.trim()]; }
 const w = readTsv('script-wiktionary.tsv', false), m = readTsv('script-manual.tsv', true);
 fs.writeFileSync(path.join(ROOT, 'conv-dict.js'),
   '// tools/dict-build.js үүсгэсэн — гараар бүү засварла. w: Wiktionary (CC BY-SA 4.0, https://en.wiktionary.org), m: гараар нэмсэн.\n'

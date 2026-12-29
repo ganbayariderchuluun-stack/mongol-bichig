@@ -1,10 +1,13 @@
 // Зөв бичгийн толийг тусдаа thread-д ачаалж шалгана (самбар гацахгүй).
 // Мессеж: {id, op:'check', words:[...]} → {id, bad:[...]}; {id, op:'suggest', words} → {id, sugg:{w:[...]}}; {id, op:'add', words}
-importScripts('hunspell.js');
+// ?repo — index.html-ийг repo-оос шууд нээхэд файлууд эх байрлалдаа байна
+const REPO = location.search === '?repo';
+importScripts(REPO ? '../spell/hunspell.js' : 'hunspell.js');
+const DICT = f => !REPO ? 'dict/' + f : f === 'extra-mn.txt' ? '../spell/' + f : '../third_party/mn_MN/' + f;
 let sp = null, loading = null;
 
 async function load() {
-  const get = f => fetch('dict/' + f).then(r => { if (!r.ok) throw new Error(f + ': ' + r.status); return r.text(); });
+  const get = f => fetch(DICT(f)).then(r => { if (!r.ok) throw new Error(f + ': ' + r.status); return r.text(); });
   const [aff, dic] = await Promise.all([get('mn_MN.aff'), get('mn_MN.dic')]);
   sp = new MBSpeller(aff, dic);
   // Хэрэглэгчийн саналаар баталсан нэмэлт үгс (spell/extra-mn.txt) — байхгүй бол алгасна

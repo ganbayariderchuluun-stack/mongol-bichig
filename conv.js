@@ -159,7 +159,7 @@ function convert(text,user){
   const parts=[];let re=/[А-Яа-яЁёӨөҮү]+|[0-9]|[\s\S]/g,m;
   while(m=re.exec(text)){
     const s=m[0];
-    if(/[А-Яа-яЁёӨөҮү]/.test(s[0]))parts.push(word(s,D));
+    if(/[А-Яа-яЁёӨөҮү]/.test(s[0]))parts.push(Object.assign(word(s,D),{w:s})); // w = кирилл эх
     else if(/[0-9]/.test(s))parts.push({t:String.fromCharCode(0x1810+ +s),k:'p'});
     else parts.push({t:PUNC[s]||s,k:'p'});
   }

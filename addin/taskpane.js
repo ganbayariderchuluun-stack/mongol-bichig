@@ -48,13 +48,37 @@ async function refreshLicense() {
 }
 
 // convert()-ийн хэсгүүд нь энэ regex-ийн тэмдэгтүүдтэй нэг нэгээр тохирно — үг бүрийн кирилл эхийг хадгална
-let outSrc = [];
+let outSrc = [], srcG = new Map(), docG = [], revKey = '';
 function preview() {
   const src = $('src').value, parts = convert(src, MBApp.userDict());
   outSrc = src.match(/[А-Яа-яЁёӨөҮү]+|[0-9]|[\s\S]/g) || [];
   $('out').innerHTML = parts.map((x, i) => x.k === 'p' ? esc(x.t)
     : '<span data-i="' + i + '"' + (x.k === 'guess' ? ' class="guess"' : '') + '>' + esc(x.t) + '</span>').join('');
+  srcG = MBReview.guesses(parts);
+  renderReview();
   return parts.map(x => x.t).join('');
+}
+
+// ---------------------------------------------------------------- Шалгах үгс: сүүлд хөрвүүлсэн баримт + «Бичиж хөрвүүлэх» талбарын таамгууд
+function renderReview() {
+  const user = MBApp.userDict(), m = new Map();
+  docG = docG.filter(x => !user[x.cyr]);
+  for (const x of [...docG, ...srcG.values()]) { const o = m.get(x.cyr); if (o) o.count += x.count; else m.set(x.cyr, { ...x }); }
+  const items = [...m.values()], key = items.map(x => x.cyr + x.count).join('|');
+  $('revBox').hidden = !items.length;
+  if (key === revKey) return;   // засаж буй мөрийг дахин зурж хаахгүй
+  revKey = key;
+  $('revN').textContent = items.length;
+  MBReview.render($('revList'), items, { save: saveReview });
+}
+async function saveReview(it, mn) {
+  $('dict').value = MBReview.upsert($('dict').value, it.cyr, mn);
+  localStorage.setItem(MBApp.K_DICT, $('dict').value);
+  const inDoc = docG.some(x => x.cyr === it.cyr);
+  preview();
+  let n = 0;
+  if (inDoc && mn !== it.mn) try { n = await MBApp.refix(); } catch (e) { return say('Үгийн санд хадгаллаа, харин баримтад засаж чадсангүй: ' + (e.message || e), 'bad'); }
+  say('«' + it.cyr + '» үгийн санд хадгалагдлаа.' + (n ? ' Баримтад ' + n + (Office.context.host === Office.HostType.Excel ? ' нүд' : ' хэсэг') + ' засагдлаа.' : ''), 'ok');
 }
 
 // ---------------------------------------------------------------- Үг санал болгох
@@ -90,7 +114,11 @@ async function run(whole) {
     else if (r.empty) say('Текст сонгоогүй байна. Текстээ сонгох эсвэл «Бүх баримтыг» дарна уу.', 'bad');
     else if (r.tooBig) say('Сонголт хэтэрхий том (200 000 нүднээс их).', 'bad');
     else if (!r.changed) say('Сонгосон хэсэгт кирилл текст олдсонгүй.');
-    else say(r.changed + (Office.context.host === Office.HostType.Excel ? ' нүд' : ' хэсэг') + ' хөрвүүллээ. Буцаах бол Ctrl+Z.', 'ok');
+    else {
+      docG = r.guesses || [];
+      renderReview();
+      say(r.changed + (Office.context.host === Office.HostType.Excel ? ' нүд' : ' хэсэг') + ' хөрвүүллээ. Буцаах бол Ctrl+Z.' + (docG.length ? ' Доорх ' + docG.length + ' үгийг шалгана уу.' : ''), 'ok');
+    }
   } catch (e) {
     say('Алдаа: ' + (e.message || e), 'bad');
   }
@@ -109,6 +137,8 @@ function showTab(spell) {
 
 // ---------------------------------------------------------------- Зөв бичиг
 let spTarget = null, spItems = [];
+// Word/Excel-ээс гадуур (зүгээр хөтчид) нээсэн бол «Бичиж хөрвүүлэх» талбарын текстийг шалгана
+const noHost = () => !(Office.context && Office.context.host);
 
 function renderSpell() {
   const ul = $('spList');
@@ -158,7 +188,7 @@ async function spellCheck() {
   $('spCheck').disabled = true;
   $('spStatus').textContent = 'Шалгаж байна… (анх удаа толь ачаалахад хэдэн секунд болно)';
   try {
-    const t = await MBSpell.readTarget();
+    const t = noHost() ? { src: true, texts: [$('src').value] } : await MBSpell.readTarget();
     if (t.tooBig) { $('spStatus').textContent = 'Сонголт хэтэрхий том (200 000 нүднээс их).'; return; }
     if (!t.texts.some(x => /[А-Яа-яЁёӨөҮү]/.test(x))) { spItems = []; renderSpell(); $('spStatus').textContent = 'Шалгах кирилл текст олдсонгүй.'; return; }
     const { list, total } = await MBSpell.findErrors(t.texts);
@@ -179,6 +209,13 @@ async function spellApply() {
   if (!pairs.length || !spTarget) return;
   $('spApply').disabled = true;
   try {
+    if (spTarget.src) {
+      for (const [a, b] of pairs) $('src').value = MBSpell.replaceWord($('src').value, a, b);
+      $('src').dispatchEvent(new Event('input'));
+      spItems = spItems.filter(x => !x.fix);
+      renderSpell();
+      return say(pairs.length + ' үг засагдлаа — «Хөрвүүлэх» табын текстэд орсон.', 'ok');
+    }
     const n = await MBSpell.apply(spTarget, pairs);
     spItems = spItems.filter(x => !x.fix);
     renderSpell();
@@ -196,7 +233,8 @@ Office.onReady(async info => {
   $('tabSpell').onclick = () => showTab(true);
   $('spCheck').onclick = spellCheck;
   $('spApply').onclick = spellApply;
-  if (!isWord) $('spNote').textContent = 'Шалгах нүднүүдээ сонгоно уу. Нэг нүд сонгосон бол бүх хуудсыг шалгана.';
+  if (noHost()) $('spNote').textContent = '«Хөрвүүлэх» табын «Бичиж хөрвүүлэх» талбарт бичсэн текстийг шалгана.';
+  else if (!isWord) $('spNote').textContent = 'Шалгах нүднүүдээ сонгоно уу. Нэг нүд сонгосон бол бүх хуудсыг шалгана.';
   $('convAll').hidden = !isWord;
   if (!isWord) $('hostNote').textContent = 'Кирилл текст бүхий нүднүүдээ сонгоод доорх товчийг дарна уу. Томьёотой нүдэнд хүрэхгүй.';
   if (!isWord) $('ins').textContent = 'Идэвхтэй нүдэнд оруулах';

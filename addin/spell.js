@@ -8,7 +8,7 @@
 
   function call(op, words) {
     if (!worker) {
-      worker = new Worker('spell-worker.js');
+      worker = new Worker(root.MB_SPELL_WORKER || 'spell-worker.js');
       worker.onmessage = e => { const w = waiting.get(e.data.id); if (w) { waiting.delete(e.data.id); e.data.error ? w[1](new Error(e.data.error)) : w[0](e.data); } };
       const user = userWords();
       if (user.length) call('add', user);

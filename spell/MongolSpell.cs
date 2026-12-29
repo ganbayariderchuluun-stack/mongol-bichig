@@ -538,6 +538,7 @@ static class Program
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length >= 1 && args[0] == "/license") { Application.Run(new LicenseForm()); return 0; }
+            if (args.Length >= 2 && args[0] == "/review") { var rf = new ReviewForm(args[1]); Application.Run(rf); return rf.ExitCode; }
             if (args.Length < 2)
             {
                 MessageBox.Show("Энэ програмыг Word/Excel-ийн «Зөв бичиг» товч дуудна.", SpellForm.Title, MessageBoxButtons.OK, MessageBoxIcon.Information);

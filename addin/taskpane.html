@@ -3,6 +3,7 @@
 <title>Монгол бичиг</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 <link rel="stylesheet" href="taskpane.css">
+<link rel="stylesheet" href="review.css">
 </head><body>
 <header>
   <h1>Монгол бичиг хөрвүүлэгч</h1>
@@ -43,6 +44,12 @@
   </div>
 
   <div id="msg" role="status"></div>
+
+  <section class="for-conv needs-lic" id="revBox" hidden>
+    <h2>Шалгах үгс <span class="rv-n" id="revN"></span></h2>
+    <p class="note">Үгийн сангаас олдоогүй тул дүрмээр таамагласан үгс — алдаатай байж болно. «Зөв» эсвэл «Засах» дарвал өөрийн үгийн санд хадгалагдаж, хөрвүүлсэн текстэд шууд засагдана.</p>
+    <ul id="revList"></ul>
+  </section>
 
   <section class="for-conv">
     <details>
@@ -95,6 +102,7 @@
 <script src="conv.js"></script>
 <script src="license-pub.js"></script>
 <script src="license.js"></script>
+<script src="review.js"></script>
 <script src="app.js"></script>
 <script src="hunspell.js"></script>
 <script src="spell.js"></script>

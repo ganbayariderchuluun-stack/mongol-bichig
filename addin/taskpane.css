@@ -24,6 +24,7 @@ textarea,input[type=text],input[type=email]{width:100%;font:14px/1.45 "Segoe UI"
 #src{min-height:90px}
 #out{writing-mode:vertical-lr;font:24px/1.6 "Mongolian Baiti","MB Noto Mongolian",sans-serif;height:200px;overflow-x:auto;overflow-y:hidden;padding:8px;margin:8px 0;border-radius:8px;background:#fbf8f1;border:1px solid var(--line);white-space:pre-wrap}
 #out .guess{color:var(--gold)}
+.rv-n{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--gold);color:#fff;font-size:12px;text-align:center}
 #out:empty::before{content:"Энд монгол бичиг гарна";font:13px "Segoe UI",sans-serif;color:var(--mute);writing-mode:horizontal-tb}
 #msg{min-height:20px;font-size:13px}
 #msg.ok{color:var(--ok)}#msg.bad{color:var(--bad)}

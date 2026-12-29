@@ -167,7 +167,7 @@ function build(...files) {
   }
   return { out, st, rejects };
 }
-module.exports = { build, repair, skelOk };
+module.exports = { build, repair, skelOk, cost };
 
 if (require.main === module) {
   const files = process.argv.slice(2);

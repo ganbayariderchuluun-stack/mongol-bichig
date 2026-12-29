@@ -54,7 +54,7 @@ execFileSync(csc, [
   '/win32icon:' + path.join(ROOT, 'assets', 'app.ico'),
   '/win32manifest:' + path.join(ROOT, 'installer', 'app.manifest'),
   '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Core.dll', '/r:Microsoft.CSharp.dll', '/r:System.Web.Extensions.dll',
-  path.join(ROOT, 'spell', 'MongolSpell.cs'), path.join(ROOT, 'spell', 'License.cs'), path.join(ROOT, 'spell', 'Update.cs'), path.join(GEN, 'SpellProduct.g.cs'),
+  path.join(ROOT, 'spell', 'MongolSpell.cs'), path.join(ROOT, 'spell', 'License.cs'), path.join(ROOT, 'spell', 'Update.cs'), path.join(ROOT, 'spell', 'Review.cs'), path.join(GEN, 'SpellProduct.g.cs'),
 ], { stdio: 'inherit' });
 
 // mn_MN толь: өөрчлөлтгүй, суулгагчид зөвхөн шахаж (gzip) шингээнэ — суулгахад яг эх файл нь гарна

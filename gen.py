@@ -69,6 +69,7 @@ Public Const MB_VERSION As String = "%VERSION%"
 
 Private D As Object, T2 As Object
 Private MVSSET As String
+Private Gs As Object, LastG As Object, GCnt As Long
 Private RC() As String, RK() As String, RV() As String, RN As Long
 Private LicChecked As Boolean, LicOK As Boolean, LicState As String, LicName As String, LicExp As String, LicLeft As Long, LicDay As Date
 
@@ -467,7 +468,71 @@ Private Function ConvWord(ByVal w As String) As String
     lw = LowerC(w)
     ConvWord = LookW(lw, D)
     If Len(ConvWord) = 0 Then ConvWord = LookW(lw, T2)
-    If Len(ConvWord) = 0 Then ConvWord = Phon(lw)
+    If Len(ConvWord) = 0 Then
+        ConvWord = Phon(lw)
+        If Not Gs Is Nothing Then Gs(lw) = Gs(lw) + 1: GCnt = GCnt + 1
+    End If
+End Function
+
+' ---------------------------------------------------------------- "Shalgakh ugs": durmeer taamaglasan ugs
+' MB_GuessBegin -> MongolConvert... -> MB_GuessEnd; MB_Review tsonkh (MongolSpell.exe /review) zasvaryg
+' Documents\mongol_toli.txt-d khadgalna, daraa ni ugiin sang dakhin achaalna.
+Public Sub MB_GuessBegin()
+    Set Gs = CreateObject("Scripting.Dictionary")
+    GCnt = 0
+End Sub
+
+Public Sub MB_GuessEnd()
+    Set LastG = Gs
+    Set Gs = Nothing
+End Sub
+
+' Kirill tekst oldoogui: omnokh jagsaaltyg uldeene
+Public Sub MB_GuessDrop()
+    Set Gs = Nothing
+End Sub
+
+' Odoog khurtel taamaglasan niit too (khesegt taamag baisan esekhiig ilruulne)
+Public Function MB_GuessTotal() As Long
+    MB_GuessTotal = GCnt
+End Function
+
+' Shalgaj duusaagui taamaglasan ugiin too
+Public Function MB_GuessCount() As Long
+    If Not LastG Is Nothing Then MB_GuessCount = LastG.Count
+End Function
+
+Public Function MB_ReviewAuto() As Boolean
+    MB_ReviewAuto = (Len(Dir$(Environ$("APPDATA") & "\MongolBichig\review-off.txt")) = 0)
+End Function
+
+' True = ug khadgalsan (duudagch barimtaa dakhin khorvuulne)
+Public Function MB_Review() As Boolean
+    Dim exe As String, fin As String, s As String, k As Variant, rc As Long, rest As Object
+    If MB_GuessCount() = 0 Then Exit Function
+    exe = SpellExe()
+    If Len(Dir$(exe)) = 0 Then MB_Msg %S_NOSPELL%, vbExclamation, MB_Title(): Exit Function
+    On Error GoTo fail
+    For Each k In LastG.Keys
+        s = s & k & vbTab & Phon(CStr(k)) & vbTab & LastG(k) & vbLf
+    Next k
+    fin = Environ$("TEMP") & "\mb-review-in.txt"
+    WriteUtf8 fin, s
+    rc = CreateObject("WScript.Shell").Run(Chr$(34) & exe & Chr$(34) & " /review " & Chr$(34) & fin & Chr$(34), 1, True)
+    On Error Resume Next
+    Kill fin
+    On Error GoTo fail
+    If rc <> 0 Then Exit Function
+    MongolToliShinechlekh
+    Set rest = CreateObject("Scripting.Dictionary")
+    For Each k In LastG.Keys
+        If Len(LookW(CStr(k), D)) = 0 Then rest(k) = LastG(k)
+    Next k
+    Set LastG = rest
+    MB_Review = True
+    Exit Function
+fail:
+    MB_Msg Err.Description, vbExclamation, MB_Title()
 End Function
 
 ' conv.js lookup(): oldokhgui bol ""
@@ -1163,6 +1228,8 @@ End Type
 Private SugKey As String, SugT As Single, SugW As String, SugBad As Boolean, SugN As Long
 Private SugList(0 To 9) As String
 Private SugRange As Range
+' Suuld khorvuulsen, taamagtai kheseg: bairlal, ekh kirill, garsan mongol ("Shalgakh ugs" zasvaryg oruulakhad)
+Private RvR() As Range, RvS() As String, RvT() As String, RvN As Long
 
 Public Sub MB_RibbonConvert(control As IRibbonControl)
     KirillToMongol
@@ -1174,6 +1241,11 @@ End Sub
 
 Public Sub MB_RibbonLicense(control As IRibbonControl)
     MB_LicenseDialog
+    MB_EnsureWatch
+End Sub
+
+Public Sub MB_RibbonReview(control As IRibbonControl)
+    MongolShalgakhUgs
 End Sub
 
 Public Sub MB_RibbonSpell(control As IRibbonControl)
@@ -1253,6 +1325,12 @@ Public Sub MongolDoogurZurahEkhluulekh()
     exe = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\MongolSpell.exe"
     If Len(Dir$(exe)) = 0 Then Exit Sub
     Shell Chr$(34) & exe & Chr$(34) & " /watch " & GetCurrentProcessId(), vbNormalNoFocus
+End Sub
+
+' Word neegdekhed litsenz duussan baisan bol ajiglagch asaagui baidag: litsenz idevkhjsen daraa asaana
+Private Sub MB_EnsureWatch()
+    On Error Resume Next
+    If FindWindowW(0, StrPtr("MongolBichigSuggest_" & GetCurrentProcessId())) = 0 Then MongolDoogurZurahEkhluulekh
 End Sub
 
 Public Sub MB_UnderlinePressed(control As IRibbonControl, ByRef returnedVal)
@@ -1551,6 +1629,7 @@ Public Sub MongolZuvBichig()
     Dim r As Range, fr As Range, bad() As String, good() As String, learn() As Boolean, n As Long, i As Long, ur As Object, k As Long
     If Documents.Count = 0 Then Exit Sub
     If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+    MB_EnsureWatch
     If Selection.Type = wdSelectionIP Or Selection.Type = wdNoSelection Then
         Set r = ActiveDocument.Content
     Else
@@ -1600,8 +1679,11 @@ Public Sub KirillToMongol()
 End Sub
 
 Private Sub ConvertRange(ByVal r As Range)
-    Dim para As Paragraph, pr As Range, nt As String, last As String, n As Long, ur As Object
+    Dim para As Paragraph, pr As Range, nt As String, last As String, n As Long, ur As Object, g As Long, src As String
     If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+    MB_EnsureWatch
+    RvN = 0: Erase RvR: Erase RvS: Erase RvT
+    MB_GuessBegin
     On Error Resume Next
     Set ur = Application.UndoRecord
     ur.StartCustomRecord MB_Title()
@@ -1617,23 +1699,89 @@ Private Sub ConvertRange(ByVal r As Range)
         Loop
         If pr.End > pr.Start Then
             If MB_HasCyr(pr.Text) Then
-                nt = MongolConvert(pr.Text)
+                src = pr.Text: g = MB_GuessTotal()
+                nt = MongolConvert(src)
                 pr.Text = nt
-                pr.Font.Name = MB_FONT
-                pr.Font.NameOther = MB_FONT
-                pr.Font.NameBi = MB_FONT
+                MB_SetFont pr
                 n = n + 1
+                If MB_GuessTotal() > g Then
+                    ReDim Preserve RvR(RvN): ReDim Preserve RvS(RvN): ReDim Preserve RvT(RvN)
+                    Set RvR(RvN) = pr: RvS(RvN) = src: RvT(RvN) = pr.Text
+                    RvN = RvN + 1
+                End If
             End If
         End If
     Next para
+    MB_GuessEnd
     If n > 0 Then MB_OrientSet r, 5, True
     Application.ScreenUpdating = True
     If Not ur Is Nothing Then ur.EndCustomRecord
     If n = 0 Then
         MB_Msg %S_NOCYR%, vbInformation, MB_Title()
     Else
-        Application.StatusBar = %S_CONVERTED% & " (" & n & ")"
+        Application.StatusBar = %S_CONVERTED% & " (" & n & ")" & MB_GuessNote()
+        If MB_GuessCount() > 0 And MB_ReviewAuto() Then MB_ReviewDoc
     End If
+End Sub
+
+Private Function MB_GuessNote() As String
+    If MB_GuessCount() > 0 Then MB_GuessNote = " - " & %S_RV_NOTE% & " " & MB_GuessCount()
+End Function
+
+Private Sub MB_SetFont(ByVal r As Range)
+    r.Font.Name = MB_FONT
+    r.Font.NameOther = MB_FONT
+    r.Font.NameBi = MB_FONT
+End Sub
+
+' "Shalgakh ugs" tsonkh; khadgalsan bol suuld khorvuulsen kheseguudiig ekh kirilleesee dakhin khorvuulne.
+' Khereglegch ter khesgiig oorchilson (tekst ooroor bolson) bol khurekhgui.
+Private Sub MB_ReviewDoc()
+    Dim i As Long, nt As String, ur As Object, m As Long, cur As String
+    If Not MB_Review() Then Exit Sub
+    On Error Resume Next
+    Set ur = Application.UndoRecord
+    ur.StartCustomRecord %S_REVIEW%
+    Application.ScreenUpdating = False
+    For i = 0 To RvN - 1
+        cur = ""
+        cur = RvR(i).Text
+        If Len(cur) > 0 And cur = RvT(i) Then
+            nt = MongolConvert(RvS(i))
+            If nt <> cur Then
+                RvR(i).Text = nt
+                MB_SetFont RvR(i)
+                RvT(i) = RvR(i).Text
+                m = m + 1
+            End If
+        End If
+    Next i
+    Application.ScreenUpdating = True
+    If Not ur Is Nothing Then ur.EndCustomRecord
+    Application.StatusBar = %S_RV_DONE% & " (" & m & ")" & MB_GuessNote()
+End Sub
+
+' Tovch: songoson (esvel baaimtad uldsen) kirill tekst baival tuunii taamaglasan ugsiig urdchilan shalgana,
+' ugui bol suuld khorvuulsen tekstiinkhiig
+Public Sub MongolShalgakhUgs()
+    Dim r As Range, t As String
+    If Documents.Count = 0 Then Exit Sub
+    If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+    If Selection.Type = wdSelectionIP Or Selection.Type = wdNoSelection Then
+        If MB_GuessCount() = 0 Then Set r = ActiveDocument.Content
+    Else
+        Set r = Selection.Range
+    End If
+    If Not r Is Nothing Then
+        If MB_HasCyr(r.Text) Then
+            RvN = 0
+            MB_GuessBegin
+            t = MongolConvert(r.Text)
+            MB_GuessEnd
+        End If
+    End If
+    If MB_GuessCount() = 0 Then MB_Msg %S_RV_NONE%, vbInformation, MB_Title(): Exit Sub
+    MB_ReviewDoc
 End Sub
 '''
 
@@ -1642,6 +1790,7 @@ EXCEL = r'''Attribute VB_Name = "MongolBichigExcel"
 Option Explicit
 
 Private Warned As Boolean
+Private RvC() As Range, RvS() As String, RvT() As String, RvN As Long
 
 ' Tomyo: =MONGOL(A1)
 Public Function MONGOL(ByVal text As Variant) As Variant
@@ -1657,6 +1806,51 @@ End Sub
 Public Sub MB_RibbonLicense(control As IRibbonControl)
     MB_LicenseDialog
     Application.CalculateFull
+End Sub
+
+Public Sub MB_RibbonReview(control As IRibbonControl)
+    MongolShalgakhUgs
+End Sub
+
+' "Shalgakh ugs" tsonkh; khadgalsan bol suuld khorvuulsen nuduudiig, =MONGOL() tomyog shinechilne
+Private Sub MB_ReviewCells()
+    Dim i As Long, nt As String, m As Long, cur As String
+    If Not MB_Review() Then Exit Sub
+    On Error Resume Next
+    For i = 0 To RvN - 1
+        cur = ""
+        cur = CStr(RvC(i).Value)
+        If Len(cur) > 0 And cur = RvT(i) And Not RvC(i).HasFormula Then
+            nt = MongolConvert(RvS(i))
+            If nt <> cur Then RvC(i).Value = nt: RvT(i) = nt: m = m + 1
+        End If
+    Next i
+    Application.CalculateFull
+    Application.StatusBar = %S_RV_DONE% & " (" & m & ")"
+End Sub
+
+Public Sub MongolShalgakhUgs()
+    Dim rng As Range, c As Range, t As String, n As Long
+    If TypeName(Selection) <> "Range" Then Exit Sub
+    If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
+    On Error Resume Next
+    If Selection.Cells.CountLarge > 1 Then
+        Set rng = Intersect(Selection, ActiveSheet.UsedRange)
+    ElseIf MB_GuessCount() = 0 Then
+        Set rng = ActiveSheet.UsedRange
+    End If
+    On Error GoTo 0
+    If Not rng Is Nothing Then
+        MB_GuessBegin
+        For Each c In rng.Cells
+            If VarType(c.Value) = vbString Then
+                If MB_HasCyr(c.Value) Then t = MongolConvert(c.Value): n = n + 1
+            End If
+        Next c
+        If n > 0 Then RvN = 0: MB_GuessEnd Else MB_GuessDrop
+    End If
+    If MB_GuessCount() = 0 Then MB_Msg %S_RV_NONE%, vbInformation, MB_Title(): Exit Sub
+    MB_ReviewCells
 End Sub
 
 ' Excel ekhlekhed: online tulkhuuriig odort neg udaa ard tald shinechilne
@@ -1754,7 +1948,7 @@ End Sub
 
 ' Songoson nuduudiin kirill tekstiig khorvuulne (tomyotoi nuded khurekhgui)
 Public Sub MongolConvertCells()
-    Dim rng As Range, c As Range, n As Long, v As String
+    Dim rng As Range, c As Range, n As Long, v As String, g As Long, nt As String, n0 As Long
     If TypeName(Selection) <> "Range" Then Exit Sub
     If Not MB_CanUse() Then MB_ShowLocked: Exit Sub
     If Selection.Cells.CountLarge = 1 Then
@@ -1769,27 +1963,43 @@ Public Sub MongolConvertCells()
         If MB_Msg(%S_NOUNDO%, vbOKCancel + vbInformation, MB_Title()) <> vbOK Then Exit Sub
         Warned = True
     End If
+    RvN = 0: Erase RvC: Erase RvS: Erase RvT
+    MB_GuessBegin
     Application.ScreenUpdating = False
     For Each c In rng.Cells
         If Not c.HasFormula And VarType(c.Value) = vbString Then
             v = c.Value
             If MB_HasCyr(v) Then
-                c.Value = MongolConvert(v)
+                g = MB_GuessTotal()
+                nt = MongolConvert(v)
+                If MB_GuessTotal() > g Then
+                    ReDim Preserve RvC(RvN): ReDim Preserve RvS(RvN): ReDim Preserve RvT(RvN)
+                    Set RvC(RvN) = c: RvS(RvN) = v: RvT(RvN) = nt
+                    RvN = RvN + 1
+                End If
+                c.Value = nt
                 c.Font.Name = MB_FONT
                 n = n + 1
             End If
         End If
     Next c
     Application.ScreenUpdating = True
+    MB_GuessEnd
     If n = 0 Then
         MB_Msg %S_NOCYR%, vbInformation, MB_Title()
     Else
-        Application.StatusBar = %S_CONVERTED% & " (" & n & ")"
+        n0 = MB_GuessCount()
+        Application.StatusBar = %S_CONVERTED% & " (" & n & ")" & IIf(n0 > 0, " - " & %S_RV_NOTE% & " " & n0, "")
+        If n0 > 0 And MB_ReviewAuto() Then MB_ReviewCells
     End If
 End Sub
 '''
 
 S = {
+    'S_REVIEW': 'Шалгах үгс',
+    'S_RV_NOTE': '«Шалгах үгс» товчоор хянах таамагласан үг:',
+    'S_RV_DONE': 'Шалгасан үгс баримтад засагдлаа',
+    'S_RV_NONE': 'Шалгах үг алга: бүх үг үгийн сангаас олдсон, эсвэл хөрвүүлсэн текст байхгүй байна.\n\nКирилл текстээ сонгоод дахин дарвал хөрвүүлэхээс өмнө ч шалгаж болно.',
     'S_LIC': 'Лицензтэй:', 'S_UNTIL': 'хүртэл хүчинтэй', 'S_DAYS': 'хоног',
     'S_TRIAL': 'Үнэгүй туршилт: үлдсэн', 'S_EXPIRED': 'лицензийн хугацаа дууссан:',
     'S_TRIALOVER': 'Үнэгүй туршилтын хугацаа дууслаа.',
@@ -1868,6 +2078,8 @@ def ctx_menus():
         out.append(f'    <contextMenu idMso="{mso}">\n' + '\n'.join(items) + '\n    </contextMenu>')
     return '  <contextMenus>\n' + '\n'.join(out) + '\n  </contextMenus>\n'
 
+BTN_REVIEW = '          <button id="mbReview" label="Шалгах үгс" size="normal" imageMso="ReviewShowAllComments" onAction="MB_RibbonReview" screentip="Алдаатай байж болох үгс" supertip="Үгийн сангаас олдоогүй тул дүрмээр таамаглаж хөрвүүлсэн үгсийг жагсааж харуулна. Буруу бичигдсэнийг засахад баримтад шууд солигдож, өөрийн үгийн санд хадгалагдана. Кирилл текст сонгоод дарвал хөрвүүлэхээс өмнө шалгана."/>'
+
 # Дээд цэсэнд өөрийн «Монгол бичиг» таб (бусад нэмэлтийн табын хажууд): Хөрвүүлэх | Зөв бичиг | Лиценз
 def ribbon(buttons, spell=BTN_SPELL, onload='', ctx=''):
     b = '\n'.join(buttons)
@@ -1897,8 +2109,8 @@ BTN_VERT = '          <button id="mbVertical" label="Босоо" size="large" im
 BTN_LIC = '          <button id="mbLicense" label="Лиценз" size="large" imageMso="AdpPrimaryKey" onAction="MB_RibbonLicense" screentip="Лиценз" supertip="Лицензийн төлөв харах, Gmail хаягаараа идэвхжүүлэх, хугацаа сунгасныг шинэчлэх. Офлайн түлхүүрээ хуулаад (Ctrl+C) дарахад ч идэвхжинэ."/>'
 
 open(os.path.join(OUT, 'customUI-word.xml'), 'w', encoding='utf-8').write(
-    ribbon([BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_VERT, BTN_ALL], BTN_SPELL + '\n' + BTN_AUTOFIX + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"', ctx_menus()))
+    ribbon([BTN_CONV % 'Сонгосон кирилл текстийг монгол бичигт хөрвүүлнэ. Сонгоогүй бол бүх баримтыг хөрвүүлэх эсэхийг асууна.', BTN_VERT, BTN_ALL, BTN_REVIEW], BTN_SPELL + '\n' + BTN_AUTOFIX + '\n' + BTN_UNDERLINE, ' onLoad="MB_RibbonLoad"', ctx_menus()))
 open(os.path.join(OUT, 'customUI-excel.xml'), 'w', encoding='utf-8').write(
-    ribbon([BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)'], onload=' onLoad="MB_RibbonLoadX"'))
+    ribbon([BTN_CONV % 'Сонгосон нүднүүдийн кирилл текстийг монгол бичигт хөрвүүлнэ. Томьёо: =MONGOL(A1)', BTN_REVIEW], onload=' onLoad="MB_RibbonLoadX"'))
 
 print('dist/vba:', ', '.join(sorted(os.listdir(OUT))))

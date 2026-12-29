@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Кирилл → Монгол бичиг</title>
+<link rel="stylesheet" href="addin/review.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mongolian&family=Noto+Serif:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -42,6 +43,13 @@ details{margin-top:20px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 .note{font-size:14px;color:var(--mute);max-width:75ch}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--band);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+.card h2 .n{display:inline-block;min-width:24px;padding:0 8px;border-radius:99px;background:var(--gold);color:#fff;font-size:14px;text-align:center}
+[hidden]{display:none!important}
+#spList{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+#spList li{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+#spList b{color:light-dark(#b3261e,#ff8a80);text-decoration:underline wavy;text-underline-offset:4px;margin-inline-end:6px;overflow-wrap:anywhere}
+#spList button{min-height:36px;padding:0 12px;font-size:14px}#spList .add{border-style:dashed;color:var(--mute);font-weight:400}
+.rv-list.cols{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));align-items:start}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style></head><body>
 <header><div class="mn">ᠮᠣᠩᠭᠣᠯ ᠪᠢᠴᠢᠭ</div>
@@ -50,7 +58,8 @@ details{margin-top:20px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <main><div class="grid">
 <section class="card"><h2>Кирилл текст</h2>
 <textarea id="src" spellcheck="false">Сайн байна уу? Миний нэр Бат. Би Улаанбаатар хотод сургуульд сурдаг. Монгол хэл бичиг бол манай ард түмний эрдэнэ юм.</textarea>
-<div class="row"><button id="clear">Цэвэрлэх</button><button id="sample">Жишээ текст</button></div>
+<div class="row"><button class="pri" id="spell">Зөв бичиг шалгах</button><button id="clear">Цэвэрлэх</button><button id="sample">Жишээ текст</button></div>
+<p class="note" id="spStatus" role="status"></p><ul id="spList"></ul>
 <details><summary>Өөрийн үгийн сан нэмэх</summary>
 <p class="note">Мөр бүрт <b>кирилл = монгол</b> гэж бичнэ. Энэ нь таны хөтчид хадгалагдана, өөр төхөөрөмжид харагдахгүй.</p>
 <textarea id="dict" spellcheck="false" placeholder="ээж = ᠡᠵᠢ"></textarea></details>
@@ -61,6 +70,9 @@ details{margin-top:20px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <div class="row"><button class="pri" id="copy">Хуулах</button></div>
 <textarea id="uni" readonly aria-label="Юникод текст"></textarea>
 </section></div>
+<section class="card" id="revBox" style="margin-top:20px" hidden><h2><span>Шалгах үгс <span class="n" id="revN"></span></span></h2>
+<p class="note">Үгийн сангаас олдоогүй тул дүрмээр таамагласан үгс — алдаатай байж болно. Зөв бол «Зөв», буруу бол «Засах» дарна уу. Өөрийн үгийн санд хадгалагдаж, дараа нь зөв гарна.</p>
+<ul id="revList" class="cols"></ul></section>
 <details class="card" style="margin-top:20px"><summary>Хэрхэн ажилладаг вэ?</summary>
 <p class="note">Монгол бичиг кирилл бичигтэй үсэг үсгээрээ таардаггүй (жишээ нь: «ус» → ᠤᠰᠤ, «хаан» → ᠬᠠᠭᠠᠨ, «улаан» → ᠤᠯᠠᠭᠠᠨ). Тиймээс программ эхлээд ~140 түгээмэл үгийн сангаас хайж, нөхцөл залгавар (-ын, -ийн, -ыг, -д, -аас, -тай, -аар, -ууд, -нар)-ыг тусад нь зайгаар (U+202F) залгана. Сангаас олдоогүй үгийг эгшиг зохицох ёс, урт эгшиг, «нг» → ᠩ, эцсийн эгшгийн тусгаарлагч (U+180E) зэрэг дүрмээр хөрвүүлнэ. Таамагласан үгийг шалгаж, зөв бичлэгийг «Өөрийн үгийн сан»-д нэмбэл дараагийн удаа зөв гарна.</p>
 <p class="note">Гаралт нь стандарт Юникод (U+1800–U+18AF) тул «Хуулах» товчоор хуулж Word, Facebook зэрэгт буулгаж болно. Тоо монгол цифрээр, цэг таслал монгол тэмдгээр солигдоно.</p></details>
@@ -68,6 +80,10 @@ details{margin-top:20px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <script src="conv-dict.js"></script>
 <script src="conv-toli.js"></script>
 <script src="conv.js"></script>
+<script src="addin/review.js"></script>
+<script src="spell/hunspell.js"></script>
+<script>window.MB_SPELL_WORKER='addin/spell-worker.js?repo'</script>
+<script src="addin/spell.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id),src=$('src'),out=$('out'),uni=$('uni'),dict=$('dict');
@@ -75,8 +91,34 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 const SAMPLE='Монгол Улс бол Азийн төвд оршдог. Монголын түүх соёл их баян. Чингис хаан 1206 онд их Монгол улсыг байгуулсан. Сайхан нутагтаа сайн сайхан амьдарцгаая!';
 function userDict(){const d={};for(const l of dict.value.split('\n')){const m=l.split('=');if(m.length===2&&m[0].trim()&&m[1].trim())d[m[0].trim().toLowerCase()]=m[1].trim()}return d}
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function run(){const p=convert(src.value,userDict());out.innerHTML=p.map(x=>x.k==='guess'?'<span class="guess">'+esc(x.t)+'</span>':esc(x.t)).join('');uni.value=p.map(x=>x.t).join('');store.set('k2m-src',src.value)}
-src.addEventListener('input',run);
+function run(){const p=convert(src.value,userDict());out.innerHTML=p.map(x=>x.k==='guess'?'<span class="guess">'+esc(x.t)+'</span>':esc(x.t)).join('');uni.value=p.map(x=>x.t).join('');store.set('k2m-src',src.value);review(p)}
+// Шалгах үгс
+let revKey='';
+function review(p){
+  const items=[...MBReview.guesses(p).values()],key=items.map(x=>x.cyr+x.count).join('|');
+  $('revBox').hidden=!items.length;if(key===revKey)return;revKey=key;$('revN').textContent=items.length;
+  MBReview.render($('revList'),items,{save(it,mn){dict.value=MBReview.upsert(dict.value,it.cyr,mn);store.set('k2m-dict',dict.value);run()}});
+}
+// Кирилл зөв бичиг: эхний удаа товчоор, дараа нь бичих бүрт шинэчилнэ
+let spOn=false,spT=0,spSeq=0;
+async function spell(){
+  const q=++spSeq,st=$('spStatus'),ul=$('spList');
+  if(!spOn)st.textContent='Толь ачаалж байна… (анх удаа хэдэн секунд болно)';spOn=true;
+  try{
+    const{list,total}=await MBSpell.findErrors([src.value]);if(q!==spSeq)return;
+    ul.innerHTML='';
+    st.textContent=total?'Алдаатай байж болох '+total+' үг. Зөвийг нь дарвал солигдоно.':src.value.trim()?'Зөв бичгийн алдаа олдсонгүй.':'Эхлээд кирилл текстээ бичнэ үү.';
+    for(const x of list.slice(0,100)){
+      const li=document.createElement('li'),b=document.createElement('b');b.textContent=x.word;li.append(b);
+      const btn=(t,c,f)=>{const e=document.createElement('button');e.type='button';e.textContent=t;e.className=c;e.onclick=f;li.append(e)};
+      for(const s of x.sugg.slice(0,5))btn(s,'',()=>{src.value=MBSpell.replaceWord(src.value,x.word,s);run();spell()});
+      if(!x.sugg.length)li.append('Санал олдсонгүй');
+      btn('Толинд нэмэх','add',async()=>{await MBSpell.addUserWord(x.word);spell()});ul.append(li);
+    }
+  }catch(e){st.textContent='Шалгаж чадсангүй: '+(e.message||e);spOn=false}
+}
+$('spell').addEventListener('click',spell);
+src.addEventListener('input',()=>{run();if(spOn){clearTimeout(spT);spT=setTimeout(spell,500)}});
 dict.addEventListener('input',()=>{store.set('k2m-dict',dict.value);run()});
 $('fs').addEventListener('input',e=>out.style.setProperty('--fs',e.target.value+'px'));
 $('clear').addEventListener('click',()=>{src.value='';run();src.focus()});
