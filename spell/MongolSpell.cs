@@ -296,9 +296,22 @@ class Speller
     // Бичих явцад автоматаар засах (hunspell.js autoFix-тэй ижил): зөвхөн жижиг үсгийн, ≥3 үсэгтэй, толинд
     // байхгүй үг; эхний санал ойрхон бөгөөд дараагийнхаасаа тод давуу бол л буцаана, үгүй бол null.
     public const int AUTOFIX_MAX = 100, AUTOFIX_GAP = 30, AUTOFIX_GAP3 = 60;
+    // Known: монгол бичгийн үгийн сангийн кирилл үгс. Зөв бичгийн толинд байхгүй ч зөв үг (домто, радиостанци) тул
+    // өөрийг нь ч, нөхцөл залгасан хэлбэрийг нь ч төстэй үгээр солихгүй (доогуур зурах, санал болгоход нөлөөлөхгүй).
+    public readonly HashSet<string> Known = new HashSet<string>(StringComparer.Ordinal);
+    bool IsKnown(string w)
+    {
+        if (Known.Contains(w)) return true;
+        for (int L = w.Length - 1; L >= Math.Max(4, w.Length - 6); L--)
+        {
+            string s = w.Substring(0, L);
+            if (Known.Contains(s) && !Check(s)) return true;
+        }
+        return false;
+    }
     public string AutoFix(string word)
     {
-        if (string.IsNullOrEmpty(word) || word.Length < 3 || word != Lo(word) || Check(word)) return null;
+        if (string.IsNullOrEmpty(word) || word.Length < 3 || word != Lo(word) || Check(word) || IsKnown(word)) return null;
         int ct;
         var o = Ranked(word, out ct);
         if (o.Count == 0 || o[0].Item2.Contains(" ") || o[0].Item1 > AUTOFIX_MAX) return null;
@@ -499,6 +512,16 @@ static class Program
                 foreach (var l in File.ReadAllLines(UserDictPath, Encoding.UTF8)) { var w = l.Trim(); if (w.Length > 0) sp.AddWord(w); }
         }
         catch { }
+        // Автоматаар засахгүй зөв үгс: суулгасан бол програмын хавтсанд, хөгжүүлэлтэд dist\dict
+        foreach (var n in new[] { "mongol-script.txt", "mongol-script-toli.txt" })
+            try
+            {
+                string p = Path.Combine(AppDir, n);
+                if (!File.Exists(p)) p = Path.GetFullPath(Path.Combine(AppDir, @"..\dict", n));
+                if (!File.Exists(p)) continue;
+                foreach (var l in File.ReadLines(p, Encoding.UTF8)) { int i = l.IndexOf('\t'); if (i > 0 && l[0] != '#') sp.Known.Add(l.Substring(0, i)); }
+            }
+            catch { }
         return sp;
     }
 
@@ -588,6 +611,7 @@ static class Underline
     // санал өгвөл солино. Хэрэглэгч Ctrl+Z-ээр буцаавал тэр үгийг толинд нэмж дахин засахгүй.
     static int lastC = -1, lastDocEnd, fixA = -1, fixTicks;
     static string fixFrom;
+    static readonly List<int> seenC = new List<int>();   // тасралтгүй бичих явцад ажигласан курсорын байрлалууд
     static readonly HashSet<string> noFix = new HashSet<string>(StringComparer.Ordinal);
 
     static Speller sp;
@@ -716,8 +740,10 @@ static class Underline
         int de = (int)doc.Content.End;
         int pc = lastC, pd = lastDocEnd;
         lastC = c; lastDocEnd = de;
-        // зөвхөн бичсэн текст: курсорын урагшлалт = баримтын уртын өсөлт (сумаар явах, дарах, буулгахыг алгасна)
-        if (pc < 0 || c <= pc || c - pc > 40 || de - pd != c - pc) return;
+        // зөвхөн бичсэн текст: курсорын урагшлалт = баримтын уртын өсөлт (сумаар явах, дарахыг алгасна)
+        if (pc >= 0 && c == pc && de == pd) return;
+        if (pc < 0 || c <= pc || c - pc > 40 || de - pd != c - pc) { seenC.Clear(); seenC.Add(c); return; }
+        var seen = seenC.ToArray(); seenC.Add(c);
         int s0 = Math.Max(0, pc - 60);
         string t = (string)doc.Range(s0, c).Text ?? "";
         if (t.Length != c - s0) return;   // талбар г.м. — байрлал зөрнө
@@ -730,9 +756,12 @@ static class Underline
             if (s0 + k.End >= c || s0 + k.End < pc) continue;
             char d = t[k.End];
             if (char.IsLetterOrDigit(d) || d == '-') continue;
+            // Хуулж буулгасан үг бүтнээрээ нэг дор гарч ирдэг; гараар бичсэн үгийн ДУНД курсор ажиглагдсан байдаг.
+            int ws = s0 + k.Start, we = s0 + k.End;
+            if (!seen.Any(p => p > ws && p < we)) continue;
             if (TryFix(doc, s0 + k.Start, k.Word)) any = true;
         }
-        if (any) { lastC = (int)win.Selection.Start; lastDocEnd = (int)doc.Content.End; }
+        if (any) { lastC = (int)win.Selection.Start; lastDocEnd = (int)doc.Content.End; seenC.Clear(); seenC.Add(lastC); }
     }
 
     static bool TryFix(dynamic doc, int a, string w)

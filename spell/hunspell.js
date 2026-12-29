@@ -211,8 +211,16 @@
 
     // Бичих явцад автоматаар засах: зөвхөн жижиг үсгийн, ≥3 үсэгтэй, толинд байхгүй үг; эхний санал ойрхон
     // (оноо ≤ AUTOFIX_MAX) бөгөөд дараагийнхаасаа тод давуу (≥ AUTOFIX_GAP) бол л тэр саналыг буцаана, үгүй бол null.
+    // known: үгийн сангийн кирилл үгс (MongolSpell.cs Known) — өөрийг нь ч, нөхцөлтэйг нь ч солихгүй.
+    _isKnown(w) {
+      const K = this.known;
+      if (!K) return false;
+      if (K.has(w)) return true;
+      for (let L = w.length - 1; L >= Math.max(4, w.length - 6); L--) { const s = w.slice(0, L); if (K.has(s) && !this.check(s)) return true; }
+      return false;
+    }
     autoFix(word) {
-      if (!word || word.length < 3 || word !== word.toLowerCase() || this.check(word)) return null;
+      if (!word || word.length < 3 || word !== word.toLowerCase() || this.check(word) || this._isKnown(word)) return null;
       const { out } = this._ranked(word);
       const a = out[0], b = out[1];
       if (!a || a[2].includes(' ') || a[3] > Speller.AUTOFIX_MAX) return null;

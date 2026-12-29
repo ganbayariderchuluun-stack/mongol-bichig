@@ -9,6 +9,12 @@ const exe = process.argv[2] || path.join(ROOT, 'dist', 'installer', 'MongolSpell
 const dir = path.join(ROOT, 'third_party', 'mn_MN');
 const sp = new Speller(fs.readFileSync(path.join(dir, 'mn_MN.aff'), 'utf8'), fs.readFileSync(path.join(dir, 'mn_MN.dic'), 'utf8'));
 
+// Үгийн сангийн кирилл үгс (автоматаар солихгүй)
+const known = [];
+for (const n of ['mongol-script.txt', 'mongol-script-toli.txt'])
+  for (const l of fs.readFileSync(path.join(ROOT, 'dist', 'dict', n), 'utf8').split(/\r?\n/)) { const i = l.indexOf('\t'); if (i > 0 && l[0] !== '#') known.push(l.slice(0, i)); }
+sp.known = new Set(known);
+
 // Туршилтын үгс: толины үгс, тэдгээрийн гажуудал, том үсэгтэй хэлбэр, зураастай үг
 const rnd = (() => { let s = 777; return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; })();
 const keys = [...sp.words.keys()].filter(w => /^[А-Яа-яЁёӨөҮү-]+$/.test(w));
@@ -23,6 +29,7 @@ for (let i = 0; i < 1500; i++) {
   if (bad) words.add(i % 5 === 0 ? bad[0].toUpperCase() + bad.slice(1) : i % 13 === 0 ? bad.toUpperCase() : bad);
 }
 for (const w of ['ААН-ийн', 'хүн-ам', 'Улаанбаатарт', 'МОНГОЛ', 'мОнгол', 'эмнлэг', 'монголчуд', 'компютер']) words.add(w);
+for (let i = 0; i < known.length; i += 250) if (/^[а-яёөү]{3,}$/.test(known[i])) words.add(known[i]).add(known[i] + 'ийн');
 const list = [...words];
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mbspell-'));
 const fin = path.join(tmp, 'in.txt'), fout = path.join(tmp, 'out.txt');
@@ -41,6 +48,8 @@ for (const [w, ok, sg, af] of cs) {
   if (jaf) fixes++;
   if ((ok === '1') !== jok || (sg || '') !== jsg || (af || '') !== jaf) { if (++diff < 15) console.log('ЗӨРҮҮ', w, 'C#', ok, sg, af, '| JS', jok, jsg, jaf); }
 }
+const kbad = cs.filter(r => r[3] && sp.known.has(r[0])).length;
+if (kbad) { diff += kbad; console.log('АЛДАА: үгийн сангийн зөв үгийг сольсон', kbad); }
 console.log('автомат засвар (autoFix) гаргасан', fixes);
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('шалгасан', cs.length, '; буруу гэж танисан', bad, '; зөрүү', diff);
