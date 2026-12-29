@@ -67,7 +67,7 @@ Private Const SRVHEX As String = "%SRVHEX%"
 Public Const MB_FONT As String = "%FONT%"
 Public Const MB_VERSION As String = "%VERSION%"
 
-Private D As Object
+Private D As Object, T2 As Object
 Private MVSSET As String
 Private RC() As String, RK() As String, RV() As String, RN As Long
 Private LicChecked As Boolean, LicOK As Boolean, LicState As String, LicName As String, LicExp As String, LicLeft As Long, LicDay As Date
@@ -113,15 +113,18 @@ Private Sub Init()
     RN = 0
 %RULES%
     MVSSET = MBU("1828 182C 182D 182E 182F 1837 1836 1838 1834 1835")
-    LoadScriptDict
+    Set T2 = CreateObject("Scripting.Dictionary")
+    LoadScriptDict "mongol-script.txt", D
+    LoadScriptDict "mongol-script-toli.txt", T2
     LoadUser
 End Sub
 
 ' Tom ugiin san (Wiktionary CC BY-SA + garaar nemsen): suulgasan khavtas\mongol-script.txt, mor bur "kirill<TAB>mongol"
-Private Sub LoadScriptDict()
+' mongol-script-toli.txt (toli.query.mn, CC BY-NC-SA 3.0): nooots san, D-d oldoogui ugend l
+Private Sub LoadScriptDict(ByVal fn As String, ByVal D As Object)
     On Error GoTo done
     Dim f As String, t As String, ln As Variant, p As Long
-    f = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\mongol-script.txt"
+    f = Environ$("LOCALAPPDATA") & "\Programs\MongolBichig\" & fn
     If Len(Dir$(f)) = 0 Then Exit Sub
     t = ReadUtf8(f)
     For Each ln In Split(Replace(t, vbCr, ""), vbLf)
@@ -460,10 +463,18 @@ End Function
 
 ' conv.js word()-tei yag adil: tol -> nokhtsol (urt n ekhend; ner: undes tolind, uil: "-kh" khelber tolind) -> duudlaga
 Private Function ConvWord(ByVal w As String) As String
-    Dim lw As String, i As Long, s As String, st As String, sv As String, c As Variant, e As Variant
-    Dim v As String, k As Long, stem As String, b As Boolean, vw As Boolean, va() As String, r As String
+    Dim lw As String
     lw = LowerC(w)
-    If D.Exists(lw) Then ConvWord = D(lw): Exit Function
+    ConvWord = LookW(lw, D)
+    If Len(ConvWord) = 0 Then ConvWord = LookW(lw, T2)
+    If Len(ConvWord) = 0 Then ConvWord = Phon(lw)
+End Function
+
+' conv.js lookup(): oldokhgui bol ""
+Private Function LookW(ByVal lw As String, ByVal D As Object) As String
+    Dim i As Long, s As String, st As String, sv As String, c As Variant, e As Variant
+    Dim v As String, k As Long, stem As String, b As Boolean, vw As Boolean, va() As String, r As String
+    If D.Exists(lw) Then LookW = D(lw): Exit Function
     For i = 0 To RN - 1
         s = RC(i)
         If Len(lw) > Len(s) Then
@@ -473,7 +484,7 @@ Private Function ConvWord(ByVal w As String) As String
                     If Len(st) >= 2 Then
                         For Each c In NounStems(st, s)
                             If D.Exists(c) Then
-                                ConvWord = D(c) & ChrW(&H202F) & Sfx(D(c), RK(i), SBack(D(c), c))
+                                LookW = D(c) & ChrW(&H202F) & Sfx(D(c), RK(i), SBack(D(c), c))
                                 Exit Function
                             End If
                         Next c
@@ -497,7 +508,7 @@ Private Function ConvWord(ByVal w As String) As String
                                 Else
                                     If vw Then r = va(2) Else r = va(3)
                                 End If
-                                ConvWord = stem & Replace(r, "_", ChrW(&H202F))
+                                LookW = stem & Replace(r, "_", ChrW(&H202F))
                                 Exit Function
                             End If
                         End If
@@ -506,7 +517,6 @@ Private Function ConvWord(ByVal w As String) As String
             End If
         End If
     Next i
-    ConvWord = Phon(lw)
 End Function
 
 Private Function Punc(ByVal c As Long) As String

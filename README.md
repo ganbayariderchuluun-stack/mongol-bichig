@@ -29,6 +29,8 @@ Mac / вэб Office: `manifest.xml`-ээр Office Add-in болгон нэмнэ
 
 Хөрвүүлэлтийн үгийн сангийн ихэнх хэсгийг [Викитоль (Wiktionary)](https://en.wiktionary.org/)-ийн монгол үгсээс [kaikki.org](https://kaikki.org/dictionary/Mongolian/)-ийн задалсан өгөгдлөөр авсан ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)): `dict/script-wiktionary.tsv`. Энэ хүснэгт (болон түүнээс үүсгэсэн `conv-dict.js`, `mongol-script.txt`) мөн CC BY-SA 4.0 лицензтэй. Гараар нэмсэн засвар `dict/script-manual.tsv`.
 
+Нөөц үгийн сан (21 600 орчим үг): [toli.query.mn](http://toli.query.mn/) — Монгол хэлний тайлбар толь, [CC BY-NC-SA 3.0](http://creativecommons.org/licenses/by-nc-sa/3.0/) ([ашиглах нөхцөл](http://toli.query.mn/usage)). Зөвхөн үг ба монгол бичгийн хэлбэрийг авч, кодчиллыг засаж өөрчилсөн (`tools/dict-toli.js`); тайлбарыг аваагүй. `dict/script-toli.tsv` болон түүнээс үүсгэсэн `conv-toli.js`, `mongol-script-toli.txt` энэ лицензтэй. Эдгээр файлгүйгээр ч програм ажиллана.
+
 ### Фонт
 
 Add-in-ийн самбар ба сайт монгол бичгийн фонт суугаагүй төхөөрөмжид (Chromebook, Mac) [Noto Sans Mongolian](https://github.com/notofonts/mongolian)-ийг ачаална (© 2022 The Noto Project Authors, [SIL OFL 1.1](third_party/noto-mongolian/OFL.txt)): `third_party/noto-mongolian/` → `addin/fonts/`. «Mongolian Baiti» суусан бол түүнийг хэрэглэж, вэб фонт татагдахгүй.

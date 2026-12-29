@@ -15,7 +15,10 @@ const DICT={
 };
 // Том үгийн сан: conv-dict.js (tools/dict-build.js үүсгэнэ): w = Викитоль (CC BY-SA), m = гараар нэмсэн (давуу)
 const XD=(typeof MB_XDICT!=='undefined')?MB_XDICT:(typeof require==='function'?(()=>{try{return require('./conv-dict.js')}catch(e){return{}}})():{});
-const BASE=Object.assign({},XD.w||{},DICT,XD.m||{});
+// Нөөц сан: conv-toli.js (toli.query.mn, тусдаа лиценз): f = BASE-д орох (нөхцлийн дүрэм буруу задалдаг) толгой үгс,
+// t = BASE-ээр танигдаагүй үгэнд л хэрэглэнэ. Файл байхгүй бол зүгээр алгасна.
+const XT=(typeof MB_XTOLI!=='undefined')?MB_XTOLI:(typeof require==='function'?(()=>{try{return require('./conv-toli.js')}catch(e){return{}}})():{});
+const BASE=Object.assign({},XT.f||{},XD.w||{},DICT,XD.m||{}),TOLI=XT.t||{};
 const SUF=[
 ['ийн','gen'],['ын','gen'],['ний','gen'],['ны','gen'],['ий','gen'],['ыг','acc'],['ийг','acc'],['г','acc'],
 ['аас','abl'],['ээс','abl'],['оос','abl'],['өөс','abl'],['гаас','abl'],['гээс','abl'],
@@ -124,6 +127,9 @@ function nounStems(st,s){
 }
 function word(w,D){
   const lw=w.toLowerCase();
+  return lookup(lw,D)||lookup(lw,TOLI)||{t:phonetic(lw),k:'guess'};
+}
+function lookup(lw,D){
   if(D[lw])return{t:D[lw],k:'dict'};
   for(const r of RULES){
     const s=r[0];
@@ -145,7 +151,7 @@ function word(w,D){
       }
     }
   }
-  return{t:phonetic(lw),k:'guess'};
+  return null;
 }
 const PUNC={',':'᠂','.':'᠃','!':'︕','?':'︖',':':'᠄',';':'︔','«':'《','»':'》','"':'᠀'};
 function convert(text,user){
@@ -161,4 +167,4 @@ function convert(text,user){
 }
 if(typeof module!=='undefined')module.exports={convert};
 if(typeof module!=='undefined')module.exports.data={DICT,SUF,RULES};
-if(typeof module!=='undefined')module.exports.base=BASE;
+if(typeof module!=='undefined'){module.exports.base=BASE;module.exports.toli=TOLI;}

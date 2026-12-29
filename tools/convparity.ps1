@@ -9,12 +9,14 @@ New-Item -ItemType Directory $tmp | Out-Null
 $inst = Join-Path $env:LOCALAPPDATA 'Programs\MongolBichig'
 New-Item -ItemType Directory -Force $inst | Out-Null
 Copy-Item (Join-Path $root 'dist\dict\mongol-script.txt') (Join-Path $inst 'mongol-script.txt') -Force
+Copy-Item (Join-Path $root 'dist\dict\mongol-script-toli.txt') (Join-Path $inst 'mongol-script-toli.txt') -Force
 Copy-Item (Join-Path $root 'dist\office\MongolBichig.xlam') "$tmp\MongolBichig.xlam"
 # Туршилтын үгс: түгээмэл үгс + нөхцөлтэй хэлбэрүүд + үгийн сангүй үгс; JS хариу
 $js = @'
 const c=require(process.argv[2]+'/conv.js'),fs=require('fs');
 const ws=new Set(fs.readFileSync(process.argv[2]+'/spell/common-mn.txt','utf8').split('\n').filter(l=>!l.startsWith('#')).join(' ').split(/\s+/).filter(Boolean).map(w=>w.toLowerCase()));
 for(const w of 'гээд байсан санасан мэдэхгүй хэргийн хүүхдийн мөнгөө номоо ярьсан ажилласан сураад явна улсын хотын баатар хээр Монгол Улаанбаатар зыхтест сургуулийн ирээрэй байхаар гэрээ гэрээний гэрээнд гэрээнээс түрээсийн байранд хугацаанд захиалгыг хариуцлагын мөнгийг мөрөнд нэгэнд дэлхийний таныг үнийн'.split(' '))ws.add(w);
+for(const w of Object.keys(c.toli).filter((_,i)=>i%9===0)){ws.add(w);if(w.endsWith('х'))ws.add(w.slice(0,-1)+'сан');else ws.add(w+'ын')}
 const out=[...ws].map(w=>w+'\t'+c.convert(w).map(p=>p.t).join(''));
 fs.writeFileSync(process.argv[3],out.join('\n'),'utf8');
 '@
