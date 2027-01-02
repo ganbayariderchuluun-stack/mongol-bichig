@@ -34,6 +34,15 @@ suf_k = ', '.join('"%s"' % k for s, k in d['SUF'])
 # Нэр/үйлийн нөхцлийн дүрэм (conv.js RULES, урт нь эхэнд): AddR кирилл, төрөл, "хойт+эгшиг|хойт+гийг.|урд+эгшиг|урд+гийг."
 rule_lines = '\n'.join('    AddR "%s", "%s", "%s"' % (hx(r[0]), r[1], hx('|'.join(r[2:6])) if r[1] == 'v' else '') for r in d['RULES'])
 
+der_lines = '\n'.join('    AddQ "%s", "%s"' % (hx(r[0]), hx('|'.join(r[1:5]))) for r in d['DER'])
+dash_lines = '\n'.join('    DS(MBU("%s")) = MBU("%s")' % (hx(k), hx(v)) for k, v in d['DASH'].items())
+numw = ' Or '.join('lw = MBU("%s")' % hx(w) for w in d['NUMW'])
+# VBA процедур 64 КБ-аас хэтрэхгүйн тулд дүрмийг хэсэглэнэ
+_rl = rule_lines.split('\n')
+_rc = [_rl[i:i + 90] for i in range(0, len(_rl), 90)]
+rule_calls = '\n'.join('    Rules%d' % i for i in range(len(_rc)))
+rule_subs = '\n\n'.join('Private Sub Rules%d()\n%s\nEnd Sub' % (i, '\n'.join(c)) for i, c in enumerate(_rc))
+
 contact = []
 if pv('priceYear'): contact.append('Жилийн лиценз: ' + pv('priceYear'))
 if pv('contactPhone'): contact.append('Утас: ' + pv('contactPhone'))
@@ -71,6 +80,7 @@ Private D As Object, T2 As Object
 Private MVSSET As String
 Private Gs As Object, LastG As Object, GCnt As Long
 Private RC() As String, RK() As String, RV() As String, RN As Long
+Private QC() As String, QV() As String, QN As Long, DS As Object
 Private LicChecked As Boolean, LicOK As Boolean, LicState As String, LicName As String, LicExp As String, LicLeft As Long, LicDay As Date
 
 Public Function MBU(ByVal hx As String) As String
@@ -107,12 +117,28 @@ Private Sub AddR(ByVal c As String, ByVal k As String, ByVal v As String)
     RN = RN + 1
 End Sub
 
+Private Sub AddQ(ByVal c As String, ByVal v As String)
+    ReDim Preserve QC(QN): ReDim Preserve QV(QN)
+    QC(QN) = MBU(c): QV(QN) = MBU(v)
+    QN = QN + 1
+End Sub
+
+%RULESUBS%
+
+Private Sub InitDer()
+    QN = 0
+%DER%
+    Set DS = CreateObject("Scripting.Dictionary")
+%DASH%
+End Sub
+
 Private Sub Init()
     If Not D Is Nothing Then Exit Sub
     Set D = CreateObject("Scripting.Dictionary")
 %DICT%
     RN = 0
 %RULES%
+    InitDer
     MVSSET = MBU("1828 182C 182D 182E 182F 1837 1836 1838 1834 1835")
     Set T2 = CreateObject("Scripting.Dictionary")
     LoadScriptDict "mongol-script.txt", D
@@ -405,15 +431,27 @@ End Function
 ' Ner ugiin undes: yag ter, +zoolnii temdeg, +nokhtsliin ekhnii egshig, geegdsen egshig (kherg -> khereg)
 Private Function NounStems(ByVal st As String, ByVal s As String) As Collection
     Dim c As New Collection, n As Long, v As Variant, f As Long, nS As Boolean
-    ' -nd, -naas/-nees... (dald n). moront: "moron"+d ni "mor"+ond-oos turuulne
-    If CC(s, 1) = &H43D Then
-        f = CC(s, Len(s))
-        nS = (f = &H434 Or f = &H441)
+    If s = MBU("0439 043D") Then ' zuin -> zui
+        c.Add st & ChrW(&H439)
+        Set NounStems = c
+        Exit Function
     End If
+    ' -nd, -naas/-nees, -ny... (dald n; "nar" bish). moront: "moron"+d ni "mor"+ond-oos turuulne
+    nS = (CC(s, 1) = &H43D) And s <> MBU("043D 0430 0440")
     If nS Then c.Add st & ChrW(&H43D)
-    c.Add st
-    c.Add st & ChrW(&H44C)
+    If Left$(s, 2) = MBU("0438 0439") And IsBack(st) Then ' khuviin -> khuv' (khuv bish)
+        c.Add st & ChrW(&H44C)
+        c.Add st
+    Else
+        c.Add st
+        c.Add st & ChrW(&H44C)
+    End If
     f = CC(s, 1)
+    If f = &H443 Or f = &H4AF Then ' baiguullaguud -> baiguullaga
+        If IsBack(st) Then v = Array(&H430, &H43E) Else v = Array(&H44D, &H4E9)
+        c.Add st & ChrW(v(0))
+        c.Add st & ChrW(v(1))
+    End If
     Select Case f
     Case &H430, &H44D, &H43E, &H4E9, &H443, &H4AF, &H438
         c.Add st & ChrW(f)
@@ -476,12 +514,108 @@ Private Function Sfx(ByVal stem As String, ByVal kind As String, ByVal back As B
     Case "ins"
         If vow Then Sfx = ChrW(&H182A) & aa & ChrW(&H1837) Else Sfx = ChrW(&H1822) & ChrW(&H1836) & aa & ChrW(&H1837)
     Case "pl"
-        Sfx = uu & ChrW(&H1833)
+        If vow Then Sfx = ChrW(&H1828) & uu & ChrW(&H182D) & uu & ChrW(&H1833) Else Sfx = uu & ChrW(&H1833)
+    Case "drf"
+        Select Case L
+        Case &H182D, &H182A, &H1830, &H1833, &H1837, &H1832, &H182C
+            Sfx = ChrW(&H1832) & aa & ChrW(&H182D) & aa & ChrW(&H1828)
+        Case Else
+            Sfx = ChrW(&H1833) & aa & ChrW(&H182D) & aa & ChrW(&H1828)
+        End Select
     Case "nar"
         Sfx = ChrW(&H1828) & aa & ChrW(&H1837)
     Case "rfl"
         If vow Then Sfx = ChrW(&H182A) & aa & ChrW(&H1828) Else Sfx = ChrW(&H1822) & ChrW(&H1836) & aa & ChrW(&H1828)
     End Select
+End Function
+
+' conv.js addSuf: "n:" = dald n (khugatsaa -> ...n u), "+" = daraalsan nokhtsol, neg = ugui
+Private Function AddSuf(ByVal m As String, ByVal kind As String, ByVal back As Boolean) As String
+    Dim k As Variant, L As Long, n As Long, z As String, c As Long
+    If Left$(kind, 2) = "n:" Then
+        kind = Mid$(kind, 3)
+        L = LastBare(m)
+        If L >= &H1820 And L <= &H1826 Then
+            n = Len(m)
+            z = ""
+            If CC(m, n) = &H1820 Or CC(m, n) = &H1821 Then z = Right$(m, 1): n = n - 1
+            Do While n > 0
+                c = CC(m, n)
+                If c < &H180B Or c > &H180F Then Exit Do
+                n = n - 1
+            Loop
+            m = Left$(m, n) & z & ChrW(&H1828)
+        End If
+    End If
+    For Each k In Split(kind, "+")
+        If k = "neg" Then
+            m = m & MBU("0020 1826 182D 1821 1822")
+            back = False
+        Else
+            m = m & ChrW(&H202F) & Sfx(m, CStr(k), back)
+        End If
+    Next k
+    AddSuf = m
+End Function
+
+' conv.js verbStem: "-kh" khelber tolind (esvel uusmel) baival undes; b = khoit egshig, vw = egshgeer togssog
+Private Function VerbStem(ByVal st As String, ByVal D As Object, ByVal dep As Long, ByRef stem As String, ByRef b As Boolean, ByRef vw As Boolean) As Boolean
+    Dim sv As String, n As Long, c As New Collection, e As Variant, w As Variant, v As String, k As Long, L As Long
+    sv = st
+    If Len(st) > 0 Then
+        If CC(st, Len(st)) = &H44C Then sv = Left$(st, Len(st) - 1)
+    End If
+    n = Len(sv)
+    c.Add sv & ChrW(&H445)
+    For Each e In Array(&H430, &H44D, &H43E, &H4E9, &H438)
+        c.Add sv & ChrW(e) & ChrW(&H445)
+    Next e
+    If n >= 4 Then
+        If IsConsC(CC(sv, n)) And IsConsC(CC(sv, n - 2)) Then
+            Select Case CC(sv, n - 1)
+            Case &H430, &H44D, &H43E, &H4E9, &H443, &H4AF, &H438
+                For Each e In Array(&H430, &H44D, &H43E, &H4E9)
+                    c.Add Left$(sv, n - 2) & Right$(sv, 1) & ChrW(e) & ChrW(&H445)
+                Next e
+            End Select
+        End If
+    End If
+    For Each w In c
+        v = ""
+        If D.Exists(w) Then v = D(w)
+        If Len(v) = 0 And dep < 2 Then v = Derive(CStr(w), D, dep + 1)
+        If Len(v) > 0 Then
+            k = HuEnd(v)
+            If k > 0 Then
+                stem = Left$(v, k - 1)
+                b = SBack(stem, st)
+                L = LastBare(stem)
+                vw = (L >= &H1820 And L <= &H1826)
+                VerbStem = True
+                Exit Function
+            End If
+        End If
+    Next w
+End Function
+
+Private Function Pick(ByVal stem As String, ByVal r As String, ByVal b As Boolean, ByVal vw As Boolean) As String
+    Dim i As Long
+    If Not b Then i = 2
+    If Not vw Then i = i + 1
+    Pick = stem & Replace(Split(r, "|")(i), "_", ChrW(&H202F))
+End Function
+
+' conv.js derive: uil ugnees uussen ug (khyana-lt, burtg-uulekh, batla-gdakh)
+Private Function Derive(ByVal lw As String, ByVal D As Object, ByVal dep As Long) As String
+    Dim i As Long, q As String, stem As String, b As Boolean, vw As Boolean
+    For i = 0 To QN - 1
+        q = QC(i)
+        If Len(lw) >= Len(q) + 3 Then
+            If Right$(lw, Len(q)) = q Then
+                If VerbStem(Left$(lw, Len(lw) - Len(q)), D, dep, stem, b, vw) Then Derive = Pick(stem, QV(i), b, vw): Exit Function
+            End If
+        End If
+    Next i
 End Function
 
 ' conv.js word()-tei yag adil: tol -> nokhtsol (urt n ekhend; ner: undes tolind, uil: "-kh" khelber tolind) -> duudlaga
@@ -560,47 +694,44 @@ End Function
 
 ' conv.js lookup(): oldokhgui bol ""
 Private Function LookW(ByVal lw As String, ByVal D As Object) As String
-    Dim i As Long, s As String, st As String, sv As String, c As Variant, e As Variant
-    Dim v As String, k As Long, stem As String, b As Boolean, vw As Boolean, va() As String, r As String
+    Dim i As Long, s As String, st As String, c As Variant, v As String
+    Dim stem As String, b As Boolean, vw As Boolean, z As Long, z2 As Long, f As Long, ok As Boolean
     If D.Exists(lw) Then LookW = D(lw): Exit Function
+    LookW = Derive(lw, D, 1)
+    If Len(LookW) > 0 Then Exit Function
     For i = 0 To RN - 1
         s = RC(i)
         If Len(lw) > Len(s) Then
             If Right$(lw, Len(s)) = s Then
                 st = Left$(lw, Len(lw) - Len(s))
+                z = CC(st, Len(st)): z2 = ChAt(st, Len(st) - 1): f = CC(s, 1)
                 If RK(i) <> "v" Then
-                    If Len(st) >= 2 Then
+                    ok = (Len(st) >= 2)
+                    ' uurgees: uur+gees bish
+                    If ok And f = &H433 And Len(s) > 1 Then
+                        If CC(s, 2) <> &H4AF And Not IsV(z) And z <> &H43D And z <> &H439 Then ok = False
+                    End If
+                    If ok Then
                         For Each c In NounStems(st, s)
-                            If D.Exists(c) Then
-                                LookW = D(c) & ChrW(&H202F) & Sfx(D(c), RK(i), SBack(D(c), c))
+                            v = ""
+                            If D.Exists(c) Then v = D(c)
+                            If Len(v) = 0 Then v = Derive(CStr(c), D, 1)
+                            If Len(v) > 0 Then
+                                LookW = AddSuf(v, RK(i), SBack(v, c))
                                 Exit Function
                             End If
                         Next c
                     End If
                 Else
-                    sv = st
-                    If Len(st) > 0 Then
-                        If CC(st, Len(st)) = &H44C Then sv = Left$(st, Len(st) - 1)
+                    ok = True
+                    ' khuleen: khule+en bish, khulee+n; -n/-v zovkhon urt egshgiin ard
+                    If z = f And (f = &H430 Or f = &H44D Or f = &H43E Or f = &H4E9) Then ok = False
+                    If Len(s) = 1 And (f = &H43D Or f = &H432) Then
+                        If z <> z2 Or Not IsV(z) Then ok = False
                     End If
-                    For Each e In Array(MBU("0445"), MBU("0430 0445"), MBU("044D 0445"), MBU("043E 0445"), MBU("04E9 0445"), MBU("0438 0445"))
-                        If D.Exists(sv & e) Then
-                            v = D(sv & e)
-                            k = HuEnd(v)
-                            If k > 0 Then
-                                stem = Left$(v, k - 1)
-                                b = SBack(stem, st)
-                                vw = (LastBare(stem) >= &H1820 And LastBare(stem) <= &H1826)
-                                va = Split(RV(i), "|")
-                                If b Then
-                                    If vw Then r = va(0) Else r = va(1)
-                                Else
-                                    If vw Then r = va(2) Else r = va(3)
-                                End If
-                                LookW = stem & Replace(r, "_", ChrW(&H202F))
-                                Exit Function
-                            End If
-                        End If
-                    Next e
+                    If ok Then
+                        If VerbStem(st, D, 0, stem, b, vw) Then LookW = Pick(stem, RV(i), b, vw): Exit Function
+                    End If
                 End If
             End If
         End If
@@ -625,6 +756,53 @@ Private Function Punc(ByVal c As Long) As String
     End Select
 End Function
 
+Private Function ChAt(ByVal t As String, ByVal i As Long) As Long
+    If i >= 1 And i <= Len(t) Then ChAt = CC(t, i)
+End Function
+
+Private Function IsDig(ByVal c As Long) As Boolean
+    IsDig = (c >= 48 And c <= 57)
+End Function
+
+' conv.js convert(): 01-nii, BNShK-yn (zuraasny daraakh zalgavar); 8 dugaar, 8.4 dekh (narin zai)
+Private Sub PutWord(ByRef o As String, ByVal t As String, ByVal p As Long, ByVal wd As String)
+    Dim lw As String, c1 As Long, c2 As Long
+    lw = LowerC(wd)
+    c1 = ChAt(t, p - 1): c2 = ChAt(t, p - 2)
+    If c1 = 45 And c2 > 32 And c2 <> &HA0 And c2 <> &H202F And DS.Exists(lw) Then
+        o = o & ChrW(&H202F) & DS(lw)
+        Exit Sub
+    End If
+    If (c1 = 32 Or c1 = &HA0) And IsDig(c2) Then
+        If %NUMW% Then o = Left$(o, Len(o) - 1) & ChrW(&H202F)
+    End If
+    o = o & ConvWord(wd)
+End Sub
+
+' conv.js numDot(): 8.4, moriin ekhnii "1.", neriin ekhnii useg "B." -> neg tseg (oguulber togsgokhgui)
+Private Function NumDot(ByVal t As String, ByVal i As Long) As Boolean
+    Dim p As Long, c As Long, nx As Long, lo As Long
+    p = ChAt(t, i - 1): nx = ChAt(t, i + 1)
+    If IsDig(p) Then
+        If IsDig(nx) Or IsCyr(nx) Then NumDot = True: Exit Function
+        lo = i - 24: If lo < 1 Then lo = 1
+        p = i - 1
+        Do While p >= lo
+            If Not IsDig(CC(t, p)) And CC(t, p) <> 46 Then Exit Do
+            p = p - 1
+        Loop
+        Do While p >= lo
+            If CC(t, p) <> 32 And CC(t, p) <> &HA0 Then Exit Do
+            p = p - 1
+        Loop
+        If p < lo Then NumDot = True: Exit Function
+        c = CC(t, p)
+        NumDot = (c = 7 Or (c >= 9 And c <= 13))
+    ElseIf (p >= &H410 And p <= &H42F) Or p = &H401 Or p = &H4E8 Or p = &H4AE Then
+        NumDot = Not IsCyr(ChAt(t, i - 2))
+    End If
+End Function
+
 ' Tekst khorvuulekh (litsenz shalgakhgui - duudagch n MB_CanUse-g shalgana)
 Public Function MongolConvert(ByVal t As String) As String
     Dim i As Long, c As Long, o As String, wd As String
@@ -634,11 +812,11 @@ Public Function MongolConvert(ByVal t As String) As String
         If IsCyr(c) Then
             wd = wd & ChrW(c)
         Else
-            If Len(wd) > 0 Then o = o & ConvWord(wd): wd = ""
-            o = o & Punc(c)
+            If Len(wd) > 0 Then PutWord o, t, i - Len(wd), wd: wd = ""
+            If c = 46 And NumDot(t, i) Then o = o & ChrW(&H1802) Else o = o & Punc(c)
         End If
     Next i
-    If Len(wd) > 0 Then o = o & ConvWord(wd)
+    If Len(wd) > 0 Then PutWord o, t, i - Len(wd), wd
     MongolConvert = FixYi(o)
 End Function
 
@@ -2067,7 +2245,7 @@ S = {
 }
 
 def fill(t):
-    t = (t.replace('%DICT%', dict_lines).replace('%RULES%', rule_lines).replace('%SUFS%', suf_s).replace('%SUFK%', suf_k)
+    t = (t.replace('%DICT%', dict_lines).replace('%RULES%', rule_calls).replace('%RULESUBS%', rule_subs).replace('%DER%', der_lines).replace('%DASH%', dash_lines).replace('%NUMW%', numw).replace('%SUFS%', suf_s).replace('%SUFK%', suf_k)
           .replace('%PUBHEX%', PUBHEX).replace('%SRVHEX%', SRVHEX).replace('%TRIAL%', str(int(P.get('trialDays', 14))))
           .replace('%FONT%', P.get('font', 'Mongolian Baiti')).replace('%VERSION%', P['version'])
           .replace('%TITLE%', M(P.get('shortName', 'Монгол бичиг'))).replace('%CONTACT%', CONTACT))

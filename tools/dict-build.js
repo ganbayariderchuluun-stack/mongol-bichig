@@ -12,7 +12,7 @@ function readTsv(f, manual) {
     if (!l || l[0] === '#') continue;
     const [k, v] = l.split('\t');
     if (!k || !v) continue;
-    o[k.trim().toLowerCase()] = manual ? v.trim().replace(/_/g, ' ').replace(/~/g, '᠎') : v.trim();
+    o[k.trim().toLowerCase()] = manual ? v.trim().replace(/_/g, ' ').replace(/~/g, '᠎') : v.trim().replace(/ (?=(?:[ᠤᠦ]ᠨ?|ᠶᠢᠨ?|ᠢ)$)/, '\u202F'); // залгаврын өмнө нарийн зай
   }
   return o;
 }

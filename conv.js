@@ -11,7 +11,7 @@ const DICT={
 'төр':'ᠲᠥᠷᠥ','ертөнц':'ᠶᠡᠷᠲᠢᠨᠴᠦ','шинэ':'ᠰᠢᠨ᠎ᠡ','жил':'ᠵᠢᠯ','он':'ᠣᠨ','цаг':'ᠴᠠᠭ','үг':'ᠦᠭᠡ','оюун':'ᠣᠶᠤᠨ','зам':'ᠵᠠᠮ','аймаг':'ᠠᠶᠢᠮᠠᠭ','дэлхий':'ᠳᠡᠯᠡᠬᠡᠢ',
 'амьдрал':'ᠠᠮᠢᠳᠤᠷᠠᠯ','манай':'ᠮᠠᠨᠠᠢ','миний':'ᠮᠢᠨᠢ','чиний':'ᠴᠢᠨᠢ','бүх':'ᠪᠦᠬᠦ','олон':'ᠣᠯᠠᠨ','нэг':'ᠨᠢᠭᠡ','хоёр':'ᠬᠣᠶᠠᠷ','гурав':'ᠭᠤᠷᠪᠠ','дөрөв':'ᠳᠥᠷᠪᠡ',
 'тав':'ᠲᠠᠪᠤ','зургаа':'ᠵᠢᠷᠭᠤᠭ᠎ᠠ','долоо':'ᠳᠣᠯᠣᠭ᠎ᠠ','найм':'ᠨᠠᠢᠮᠠ','ес':'ᠶᠢᠰᠦ','арав':'ᠠᠷᠪᠠ','зуу':'ᠵᠠᠭᠤ','мянга':'ᠮᠢᠩᠭ᠎ᠠ','эрдэнэ':'ᠡᠷᠳᠡᠨᠢ','хүсэл':'ᠬᠦᠰᠡᠯ',
-'ой':'ᠣᠢ','сэтгэл':'ᠰᠡᠳᠬᠢᠯ','соёл':'ᠰᠣᠶᠣᠯ','түүх':'ᠲᠡᠦᠬᠡ','ухаан':'ᠤᠬᠠᠭᠠᠨ','мэдэх':'ᠮᠡᠳᠡᠬᠦ','үзэх':'ᠦᠵᠡᠬᠦ','сурах':'ᠰᠤᠷᠬᠤ','бичих':'ᠪᠢᠴᠢᠬᠦ','унших':'ᠤᠩᠰᠢᠬᠤ','орон':'ᠣᠷᠣᠨ','үндэсний':'ᠦᠨᠳᠦᠰᠦᠨ ᠦ','үндэс':'ᠦᠨᠳᠦᠰᠦ'
+'ой':'ᠣᠢ','сэтгэл':'ᠰᠡᠳᠬᠢᠯ','соёл':'ᠰᠣᠶᠣᠯ','түүх':'ᠲᠡᠦᠬᠡ','ухаан':'ᠤᠬᠠᠭᠠᠨ','мэдэх':'ᠮᠡᠳᠡᠬᠦ','үзэх':'ᠦᠵᠡᠬᠦ','сурах':'ᠰᠤᠷᠬᠤ','бичих':'ᠪᠢᠴᠢᠬᠦ','унших':'ᠤᠩᠰᠢᠬᠤ','орон':'ᠣᠷᠣᠨ','үндэсний':'ᠦᠨᠳᠦᠰᠦᠨ ᠦ','үндэс':'ᠦᠨᠳᠦᠰᠦ'
 };
 // Том үгийн сан: conv-dict.js (tools/dict-build.js үүсгэнэ): w = Викитоль (CC BY-SA), m = гараар нэмсэн (давуу)
 const XD=(typeof MB_XDICT!=='undefined')?MB_XDICT:(typeof require==='function'?(()=>{try{return require('./conv-dict.js')}catch(e){return{}}})():{});
@@ -20,13 +20,20 @@ const XD=(typeof MB_XDICT!=='undefined')?MB_XDICT:(typeof require==='function'?(
 const XT=(typeof MB_XTOLI!=='undefined')?MB_XTOLI:(typeof require==='function'?(()=>{try{return require('./conv-toli.js')}catch(e){return{}}})():{});
 const BASE=Object.assign({},XT.f||{},XD.w||{},DICT,XD.m||{}),TOLI=XT.t||{};
 const SUF=[
-['ийн','gen'],['ын','gen'],['ний','gen'],['ны','gen'],['ий','gen'],['ыг','acc'],['ийг','acc'],['г','acc'],
+['ийн','gen'],['ын','gen'],['ний','n:gen'],['ны','n:gen'],['ий','gen'],['йн','gen'],['ыг','acc'],['ийг','acc'],['г','acc'],
 ['аас','abl'],['ээс','abl'],['оос','abl'],['өөс','abl'],['гаас','abl'],['гээс','abl'],
-['наас','abl'],['нээс','abl'],['ноос','abl'],['нөөс','abl'],['нд','dat'],
+['наас','n:abl'],['нээс','n:abl'],['ноос','n:abl'],['нөөс','n:abl'],['нд','n:dat'],
 ['тай','com'],['тэй','com'],['той','com'],['аар','ins'],['ээр','ins'],['оор','ins'],['өөр','ins'],['гаар','ins'],['гээр','ins'],
 ['ууд','pl'],['үүд','pl'],['нар','nar'],['ад','dat'],['эд','dat'],['од','dat'],['өд','dat'],['д','dat'],['т','dat'],
-['аа','rfl'],['ээ','rfl'],['оо','rfl'],['өө','rfl']
+['аа','rfl'],['ээ','rfl'],['оо','rfl'],['өө','rfl'],['нууд','pl'],['нүүд','pl'],['ид','dat'],
+['гүй','neg'],['гүйн','neg+gen'],['гүйг','neg+acc'],['гүйгээр','neg+ins'],['гүйгээс','neg+abl'],['гүйд','neg+dat']
 ];
+// Давхар нөхцөл: олон тоо + тийн ялгал (номуудын), тийн ялгал + өөртөө хамаатуулах (ажлынхаа, үйл ажиллагаандаа)
+for(const p of ['ууд','нууд'])for(const [c,k] of [['ын','gen'],['ыг','acc'],['ад','dat'],['аас','abl'],['тай','com'],['аар','ins'],['аа','rfl'],['ынхаа','gen+rfl'],['аасаа','abl+rfl']])SUF.push([p+c,'pl+'+k]);
+for(const p of ['үүд','нүүд'])for(const [c,k] of [['ийн','gen'],['ийг','acc'],['эд','dat'],['ээс','abl'],['тэй','com'],['ээр','ins'],['ээ','rfl'],['ийнхээ','gen+rfl'],['ээсээ','abl+rfl']])SUF.push([p+c,'pl+'+k]);
+for(const v of ['аа','ээ','оо','өө']){const b=v==='ээ'||v==='өө',e=v[0];
+  SUF.push(['д'+v,'drf'],['т'+v,'drf'],['нд'+v,'n:drf'],[v+'с'+v,'abl+rfl'],['г'+v+'с'+v,'abl+rfl'],['н'+v+'с'+v,'n:abl+rfl'],[v+'р'+v,'ins+rfl'],['г'+v+'р'+v,'ins+rfl'],
+    ['т'+(e==='ө'?'э':e)+'йг'+v,'com+rfl'],[(b?'ийнх':'ынх')+v,'gen+rfl'],['ийнх'+v,'gen+rfl'],[(b?'нийх':'ных')+v,'n:gen+rfl']);}
 // Үйл үгийн нөхцөл: [кирилл, хойт+эгшиг, хойт+гийгүүлэгч, урд+эгшиг, урд+гийгүүлэгч] — монгол бичгийн үндсэн дээр залгана
 // (үндэс = толины «-х» хэлбэрээс ᠬᠤ/ᠬᠦ-г хассан). «_» = нарийн зай.
 const VSUF=[
@@ -55,6 +62,17 @@ const VSUF=[
 ['гаарай','ᠭᠠᠷᠠᠢ','ᠤᠭᠠᠷᠠᠢ','ᠭᠡᠷᠡᠢ','ᠦᠭᠡᠷᠡᠢ'],['гээрэй','ᠭᠠᠷᠠᠢ','ᠤᠭᠠᠷᠠᠢ','ᠭᠡᠷᠡᠢ','ᠦᠭᠡᠷᠡᠢ'],
 ['агч','ᠭᠴᠢ','ᠤᠭᠴᠢ','ᠭᠴᠢ','ᠦᠭᠴᠢ'],['эгч','ᠭᠴᠢ','ᠤᠭᠴᠢ','ᠭᠴᠢ','ᠦᠭᠴᠢ'],['огч','ᠭᠴᠢ','ᠤᠭᠴᠢ','ᠭᠴᠢ','ᠦᠭᠴᠢ'],['өгч','ᠭᠴᠢ','ᠤᠭᠴᠢ','ᠭᠴᠢ','ᠦᠭᠴᠢ'],['гч','ᠭᠴᠢ','ᠤᠭᠴᠢ','ᠭᠴᠢ','ᠦᠭᠴᠢ']
 ];
+// Эгшгийн зохицлоор 4 (эсвэл 2) хувилбартай кирилл нөхцлүүд: А = а/э/о/ө, АА = аа/ээ/оо/өө, У = у/ү
+const VH=[['Ан','ᠨ','ᠤᠨ','ᠨ','ᠦᠨ'],['Ав','ᠪᠠ','ᠪᠠ','ᠪᠡ','ᠪᠡ'],['Авч','ᠪᠠᠴᠤ','ᠪᠠᠴᠤ','ᠪᠡᠴᠦ','ᠪᠡᠴᠦ'],['сАнтАй','ᠭᠰᠠᠨ_ᠲᠠᠢ','ᠤᠭᠰᠠᠨ_ᠲᠠᠢ','ᠭᠰᠡᠨ_ᠲᠡᠢ','ᠦᠭᠰᠡᠨ_ᠲᠡᠢ'],
+['сАнд','ᠭᠰᠠᠨ_ᠳᠤ','ᠤᠭᠰᠠᠨ_ᠳᠤ','ᠭᠰᠡᠨ_ᠳᠦ','ᠦᠭᠰᠡᠨ_ᠳᠦ'],['снААс','ᠭᠰᠠᠨ_ᠠᠴᠠ','ᠤᠭᠰᠠᠨ_ᠠᠴᠠ','ᠭᠰᠡᠨ_ᠡᠴᠡ','ᠦᠭᠰᠡᠨ_ᠡᠴᠡ'],['снААр','ᠭᠰᠠᠨ_ᠢᠶᠠᠷ','ᠤᠭᠰᠠᠨ_ᠢᠶᠠᠷ','ᠭᠰᠡᠨ_ᠢᠶᠡᠷ','ᠦᠭᠰᠡᠨ_ᠢᠶᠡᠷ'],
+['сААр','ᠭᠰᠠᠭᠠᠷ','ᠤᠭᠰᠠᠭᠠᠷ','ᠭᠰᠡᠭᠡᠷ','ᠦᠭᠰᠡᠭᠡᠷ']];
+for(const r of VH)for(const v of 'аэоө'){const e=v==='ө'?'э':v;VSUF.push([r[0].replace(/тАй/,'т'+e+'й').replace(/А/g,v)].concat(r.slice(1)))}
+VSUF.push(['сугай','ᠰᠤᠭᠠᠢ','ᠰᠤᠭᠠᠢ','ᠰᠦᠭᠡᠢ','ᠰᠦᠭᠡᠢ'],['сүгэй','ᠰᠤᠭᠠᠢ','ᠰᠤᠭᠠᠢ','ᠰᠦᠭᠡᠢ','ᠰᠦᠭᠡᠢ'],
+  ['н','ᠨ','ᠤᠨ','ᠨ','ᠦᠨ'],['в','ᠪᠠ','ᠪᠠ','ᠪᠡ','ᠪᠡ']); // зөвхөн урт эгшгийн ард: хүлээн, хүлээв
+// Үйл үгнээс үүссэн үг (толинд өөрөө байхгүй бол): хяна-лт, шинэчлэ-л, бүртг-үүлэх, батла-гдах — дээр нь дахин нөхцөл залгаж болно
+const DER=[['уулах','ᠭᠤᠯᠬᠤ','ᠤᠭᠤᠯᠬᠤ','ᠭᠦᠯᠬᠦ','ᠦᠭᠦᠯᠬᠦ'],['үүлэх','ᠭᠤᠯᠬᠤ','ᠤᠭᠤᠯᠬᠤ','ᠭᠦᠯᠬᠦ','ᠦᠭᠦᠯᠬᠦ']];
+for(const v of 'аэоө')DER.push(['гд'+v+'х','ᠭᠳᠠᠬᠤ','ᠤᠭᠳᠠᠬᠤ','ᠭᠳᠡᠬᠦ','ᠦᠭᠳᠡᠬᠦ'],['лг'+v+'х','ᠯᠭᠠᠬᠤ','ᠤᠯᠭᠠᠬᠤ','ᠯᠭᠡᠬᠦ','ᠦᠯᠭᠡᠬᠦ']);
+DER.push(['лт','ᠯᠲᠠ','ᠤᠯᠲᠠ','ᠯᠲᠡ','ᠦᠯᠲᠡ'],['гч','ᠭᠴᠢ','ᠤᠭᠴᠢ','ᠭᠴᠢ','ᠦᠭᠴᠢ'],['л','ᠯ','ᠤᠯ','ᠯ','ᠦᠯ']);
 // Нэр, үйлийн нөхцлийг нэг жагсаалтад: урт нь эхэнд (ижил урттай бол нэр түрүүлнэ)
 const RULES=SUF.map(r=>[r[0],r[1]]).concat(VSUF.map(r=>[r[0],'v',r[1],r[2],r[3],r[4]]))
   .map((r,i)=>[r,i]).sort((a,b)=>b[0][0].length-a[0][0].length||a[1]-b[1]).map(x=>x[0]);
@@ -74,10 +92,20 @@ function suffix(stemM,kind,back){
     case'abl':return a+'ᠴ'+a;
     case'com':return'ᠲ'+a+'ᠢ';
     case'ins':return vow?'ᠪ'+a+'ᠷ':'ᠢᠶ'+a+'ᠷ';
-    case'pl':return u+'ᠳ';
+    case'pl':return vow?'ᠨ'+u+'ᠭ'+u+'ᠳ':u+'ᠳ';
     case'nar':return'ᠨ'+a+'ᠷ';
+    case'drf':return('ᠭᠪᠰᠳᠷᠲᠬ'.includes(L)?'ᠲ':'ᠳ')+a+'ᠭ'+a+'ᠨ';
     case'rfl':return vow?'ᠪ'+a+'ᠨ':'ᠢᠶ'+a+'ᠨ';
   }
+}
+// Үндэс + нөхцөл(үүд). «n:» = далд н: хугацаа → ᠬᠤᠭᠤᠴᠠᠭᠠᠨ ᠤ, ус → ᠤᠰᠤᠨ ᠳᠤ. «+» = дараалсан нөхцөл
+function addSuf(m,kind,back){
+  if(kind.startsWith('n:')){
+    kind=kind.slice(2);
+    if(V.includes(bare(m).slice(-1)))m=m.replace(/[\u180B-\u180F]+(?=[ᠠᠡ]?$)/,'')+'ᠨ';
+  }
+  for(const k of kind.split('+'))if(k==='neg'){m+=' ᠦᠭᠡᠢ';back=false}else m+=NB+suffix(m,k,back);
+  return m;
 }
 const CONS={'б':'ᠪ','в':'ᠪ','г':'ᠭ','д':'ᠳ','ж':'ᠵ','з':'ᠵ','к':'ᠺ','л':'ᠯ','м':'ᠮ','н':'ᠨ','п':'ᠫ','р':'ᠷ','с':'ᠰ','т':'ᠲ','ф':'ᠹ','х':'ᠬ','ц':'ᠴ','ч':'ᠴ','ш':'ᠱ','щ':'ᠱ'};
 const VOW={'а':'ᠠ','э':'ᠡ','и':'ᠢ','о':'ᠣ','у':'ᠤ','ө':'ᠥ','ү':'ᠦ','ы':'ᠢ'};
@@ -117,8 +145,11 @@ function phonetic(w){
 // Нэр үгийн үндэс: яг тэр, гээгдсэн эгшгийг сэргээх (хэрг → хэрэг, ажл → ажил), зөөлний тэмдэг (сургуул → сургууль)
 function nounStems(st,s){
   const c=[st,st+'ь'],n=st.length,CO='бвгджзклмнпрстфхцчшщ';
-  const nS=s[0]==='н'&&'дс'.includes(s[s.length-1]); // -нд, -наас/-нээс… (далд н)
+  if(s==='йн')return[st+'й']; // зүйн → зүй
+  const nS=s[0]==='н'&&s!=='нар'; // -нд, -наас, -ны… (далд н)
+  if(s.startsWith('ий')&&isBack(st))c.reverse(); // хувийн → хувь (хув биш)
   if(nS)c.unshift(st+'н'); // мөрөнд: «мөрөн»+д нь «мөр»+өнд-ээс түрүүлнэ
+  if('уү'.includes(s[0]))for(const v of (isBack(st)?'ао':'эө'))c.push(st+v); // байгууллагууд → байгууллага
   if('аэоөуүи'.includes(s[0]))c.push(st+s[0]); // мөнгөө → мөнгө
   if(n>=3&&CO.includes(st[n-1])&&CO.includes(st[n-2]))for(const v of (isBack(st)?'аоуи':'эөүи'))c.push(st.slice(0,-1)+v+st.slice(-1));
   if('ыи'.includes(s[0])&&st[n-1]==='г')for(const v of (isBack(st)?'ао':'эө'))c.push(st+v); // захиалгыг → захиалга, мөнгийг → мөнгө
@@ -132,39 +163,80 @@ function word(w,D){
 // «й» хос эгшиг (байна, сайн, аймаг): эгшиг + ᠶᠢ + гийгүүлэгч үед ᠶ дэгээгүй (хоёр шилбэ) бичигдэнэ → U+1836 + FVS1.
 // FVS1-гүй бол Mongolian Baiti, CMs, Noto бүгд дэгээтэй ᠶ зурна.
 function fixYi(s){return s.replace(/([\u1820-\u1827])\u1836(?=\u1822[\u1828-\u1842])/g,'$1\u1836\u180B')}
+// «-х» хэлбэр толинд (эсвэл үүсмэл) байвал [үндэс, хойт эгшигтэй эсэх, эгшгээр төгссөн эсэх]
+const CC='бвгджзклмнпрстфхцчшщ';
+function verbStem(st,D,dep){
+  const sv=st.endsWith('ь')?st.slice(0,-1):st,n=sv.length; // ярьсан → ярих
+  const c=['х','ах','эх','ох','өх','их'].map(e=>sv+e);
+  // үлгэрчилсэн → үлгэрчлэх, хөдөлсөн → хөдлөх: нөхцлийн өмнө сэргэсэн эгшиг
+  if(n>=4&&CC.includes(sv[n-1])&&'аэоөуүи'.includes(sv[n-2])&&CC.includes(sv[n-3]))for(const e of 'аэоө')c.push(sv.slice(0,-2)+sv[n-1]+e+'х');
+  for(const w of c){
+    const v=D[w]||(dep<2?derive(w,D,dep+1):'');
+    if(!v)continue;
+    const m=/ᠬ[\u180B-\u180D]?[ᠤᠦ][\u180B-\u180D]?$/.exec(v);
+    if(!m)continue;
+    const stem=v.slice(0,m.index);
+    return[stem,sBack(stem,st),V.includes(bare(stem).slice(-1))];
+  }
+  return null;
+}
+// 4 хувилбараас: [хойт+эгшиг, хойт+гийгүүлэгч, урд+эгшиг, урд+гийгүүлэгч]
+function pick(x,r,i){return x[0]+r[i+(x[1]?0:2)+(x[2]?0:1)].replace(/_/g,NB)}
+function derive(lw,D,dep){
+  for(const r of DER){
+    if(lw.length<r[0].length+3||!lw.endsWith(r[0]))continue;
+    const x=verbStem(lw.slice(0,-r[0].length),D,dep);
+    if(x)return pick(x,r,1);
+  }
+  return'';
+}
 function lookup(lw,D){
-  if(D[lw])return{t:D[lw],k:'dict'};
+  const d=D[lw]||derive(lw,D,1);
+  if(d)return{t:d,k:'dict'};
   for(const r of RULES){
     const s=r[0];
     if(lw.length<=s.length||!lw.endsWith(s))continue;
     const st=lw.slice(0,-s.length);
     if(r[1]!=='v'){
       if(st.length<2)continue;
-      for(const c of nounStems(st,s))if(D[c])return{t:D[c]+NB+suffix(D[c],r[1],sBack(D[c],c)),k:'dict'};
+      if(s[0]==='г'&&s[1]!=='ү'&&s.length>1&&!(CV+'нй').includes(st.slice(-1)))continue; // үүргээс: үүр+гээс биш
+      for(const c of nounStems(st,s)){const m=D[c]||derive(c,D,1);if(m)return{t:addSuf(m,r[1],sBack(m,c)),k:'dict'}}
     }else{
-      // ярьсан → ярих: «ь»-ээр төгссөн үндэс
-      const sv=st.endsWith('ь')?st.slice(0,-1):st;
-      for(const e of ['х','ах','эх','ох','өх','их']){
-        const v=D[sv+e];
-        if(!v)continue;
-        const m=/ᠬ[\u180B-\u180D]?[ᠤᠦ][\u180B-\u180D]?$/.exec(v);
-        if(!m)continue;
-        const stem=v.slice(0,m.index),b=sBack(stem,st),vow=V.includes(bare(stem).slice(-1));
-        return{t:stem+(b?(vow?r[2]:r[3]):(vow?r[4]:r[5])).replace(/_/g,NB),k:'dict'};
-      }
+      const z=st.slice(-1);
+      if(z===s[0]&&'аэоө'.includes(z))continue; // хүлээн: хүлэ+эн биш, хүлээ+н
+      if((s==='н'||s==='в')&&(z!==st.slice(-2,-1)||!CV.includes(z)))continue;
+      const x=verbStem(st,D,0);
+      if(x)return{t:pick(x,r,2),k:'dict'};
     }
   }
   return null;
 }
+// Тоо, товчлолын дараах зураастай залгавар: 01-ний, БНШК-ын, (…)-т
+const DASH={'ны':'ᠤ','ний':'ᠦ','ы':'ᠤ','ий':'ᠦ','ын':'ᠤᠨ','ийн':'ᠦᠨ','д':'ᠳᠤ','т':'ᠲᠤ','ад':'ᠳᠤ','эд':'ᠳᠦ','од':'ᠳᠤ','өд':'ᠳᠦ','нд':'ᠳᠤ','ыг':'ᠢ','ийг':'ᠢ','г':'ᠶᠢ',
+'аас':'ᠠᠴᠠ','оос':'ᠠᠴᠠ','наас':'ᠠᠴᠠ','ноос':'ᠠᠴᠠ','ээс':'ᠡᠴᠡ','өөс':'ᠡᠴᠡ','нээс':'ᠡᠴᠡ','нөөс':'ᠡᠴᠡ','аар':'ᠢᠶᠠᠷ','оор':'ᠢᠶᠠᠷ','ээр':'ᠢᠶᠡᠷ','өөр':'ᠢᠶᠡᠷ','тай':'ᠲᠠᠢ','той':'ᠲᠠᠢ','тэй':'ᠲᠡᠢ','ууд':'ᠤᠳ','үүд':'ᠦᠳ'};
+// Тооны ард нарийн зайгаар залгагдах үг: 8 дугаар, 8.4 дэх
+const NUMW=['дугаар','дүгээр','дахь','дэх'];
 const PUNC={',':'᠂','.':'᠃','!':'︕','?':'︖',':':'᠄',';':'︔','«':'《','»':'》','"':'᠀',
 // Хуулж ирсэн монгол бичигт (AI, зарим сайт) г, х-ийн оронд Ali Gali үсэг U+1889, U+1888 орсон байдаг — буруу дүрслэгдэнэ
 '\u1889':'\u182D','\u1888':'\u182C'};
+// Цэг өгүүлбэр төгсгөөгүй: 8.4, мөрийн эхний «1.» дугаар, нэрийн эхний үсэг «Б.» → ᠂ (᠃ биш)
+function numDot(text,i,nx){
+  if(/[0-9]/.test(text[i-1]||''))return /[0-9А-Яа-яЁёӨөҮү]/.test(nx)||/(^|[\r\n\t\v\f\u0007])[ \u00A0]*[0-9.]+$/.test(text.slice(Math.max(0,i-24),i));
+  return /(^|[^А-Яа-яЁёӨөҮү])[А-ЯЁӨҮ]$/.test(text.slice(Math.max(0,i-2),i));
+}
 function convert(text,user){
   const D=user&&Object.keys(user).length?Object.assign({},BASE,user):BASE;
   const parts=[];let re=/[А-Яа-яЁёӨөҮү]+|[0-9]|[\s\S]/g,m;
   while(m=re.exec(text)){
     const s=m[0];
-    if(/[А-Яа-яЁёӨөҮү]/.test(s[0]))parts.push(Object.assign(word(s,D),{w:s})); // w = кирилл эх
+    const i=m.index,p1=text[i-1]||'',p2=text[i-2]||'',nx=text[i+s.length]||'';
+    if(/[А-Яа-яЁёӨөҮү]/.test(s[0])){
+      const lw=s.toLowerCase();
+      if(p1==='-'&&/\S/.test(p2)&&DASH[lw]){parts.push({t:NB+DASH[lw],k:'dict',w:s});continue}
+      if(/[ \u00A0]/.test(p1)&&/[0-9]/.test(p2)&&NUMW.includes(lw))parts[parts.length-1].t=NB;
+      parts.push(Object.assign(word(s,D),{w:s})); // w = кирилл эх
+    }
+    else if(s==='.'&&numDot(text,i,nx))parts.push({t:'᠂',k:'p'});
     else if(/[0-9]/.test(s))parts.push({t:String.fromCharCode(0x1810+ +s),k:'p'});
     else parts.push({t:PUNC[s]||s,k:'p'});
   }
@@ -174,5 +246,5 @@ function convert(text,user){
   return parts;
 }
 if(typeof module!=='undefined')module.exports={convert};
-if(typeof module!=='undefined')module.exports.data={DICT,SUF,RULES};
+if(typeof module!=='undefined')module.exports.data={DICT,SUF,RULES,DER,DASH,NUMW};
 if(typeof module!=='undefined'){module.exports.base=BASE;module.exports.toli=TOLI;}
